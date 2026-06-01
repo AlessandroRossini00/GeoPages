@@ -1,17 +1,21 @@
 package it.unipi.a.rossini6.geopages
 
 import android.os.Bundle
-import com.google.android.material.bottomnavigation.BottomNavigationView
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.navigation.findNavController
+import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.AppBarConfiguration
+import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
-import androidx.navigation.ui.setupWithNavController
 import it.unipi.a.rossini6.geopages.databinding.ActivityMainBinding
+import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var appBarConfiguration: AppBarConfiguration
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,17 +23,102 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val navView: BottomNavigationView = binding.navView
-
         val navController = findNavController(R.id.nav_host_fragment_activity_main)
-        // Passing each menu ID as a set of Ids because each
-        // menu should be considered as top level destinations.
-        val appBarConfiguration = AppBarConfiguration(
+        appBarConfiguration = AppBarConfiguration(
             setOf(
-                R.id.navigation_home, R.id.navigation_dashboard, R.id.navigation_notifications
+                R.id.navigation_map,
+                R.id.navigation_favorites
             )
         )
         setupActionBarWithNavController(navController, appBarConfiguration)
-        navView.setupWithNavController(navController)
+
+        binding.navMapItem.setOnClickListener {
+            if (navController.currentDestination?.id != R.id.navigation_map) {
+                navController.navigate(R.id.navigation_map)
+            }
+        }
+
+        binding.navFavoritesItem.setOnClickListener {
+            if (navController.currentDestination?.id != R.id.navigation_favorites) {
+                navController.navigate(R.id.navigation_favorites)
+            }
+        }
+
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            updateBottomNavigationSelection(destination.id)
+            when (destination.id) {
+                R.id.navigation_map,
+                R.id.navigation_favorites -> showMainNavigation(
+                    iconResId = R.drawable.ic_add_location_24,
+                    contentDescription = getString(R.string.fab_create_diary)
+                )
+
+                R.id.navigation_diary_detail -> showMainNavigation(
+                    iconResId = R.drawable.ic_note_add_24,
+                    contentDescription = getString(R.string.fab_create_page)
+                )
+
+                R.id.navigation_create_diary,
+                R.id.navigation_create_page,
+                R.id.navigation_page_detail -> hideMainNavigation()
+            }
+        }
+
+        binding.mainFab.setOnClickListener {
+            when (navController.currentDestination?.id) {
+                R.id.navigation_map,
+                R.id.navigation_favorites -> navController.navigate(R.id.navigation_create_diary)
+
+                R.id.navigation_diary_detail -> {
+                    val diaryId = navController.currentBackStackEntry
+                        ?.arguments
+                        ?.getString(CreatePageFragment.ARG_DIARY_ID)
+                    navController.navigate(
+                        R.id.navigation_create_page,
+                        Bundle().apply { putString(CreatePageFragment.ARG_DIARY_ID, diaryId) },
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        val navHostFragment = supportFragmentManager
+            .findFragmentById(R.id.nav_host_fragment_activity_main) as NavHostFragment
+        val navController = navHostFragment.navController
+        return navController.navigateUp(appBarConfiguration) || super.onSupportNavigateUp()
+    }
+
+    private fun showMainNavigation(iconResId: Int, contentDescription: String) {
+        binding.bottomBar.visibility = View.VISIBLE
+        binding.mainFab.visibility = View.VISIBLE
+        binding.mainFab.isClickable = true
+        binding.mainFab.setImageResource(iconResId)
+        binding.mainFab.contentDescription = contentDescription
+    }
+
+    private fun hideMainNavigation() {
+        binding.bottomBar.visibility = View.GONE
+        binding.mainFab.visibility = View.GONE
+        binding.mainFab.isClickable = false
+    }
+
+    private fun updateBottomNavigationSelection(destinationId: Int) {
+        val selectedColor = ContextCompat.getColor(this, R.color.purple_500)
+        val unselectedColor = ContextCompat.getColor(this, R.color.black)
+
+        binding.navMapItem.setTextColor(
+            if (destinationId == R.id.navigation_map) selectedColor else unselectedColor
+        )
+        binding.navMapItem.compoundDrawables.filterNotNull().forEach { drawable ->
+            drawable.setTint(if (destinationId == R.id.navigation_map) selectedColor else unselectedColor)
+        }
+
+        binding.navFavoritesItem.setTextColor(
+            if (destinationId == R.id.navigation_favorites) selectedColor else unselectedColor
+        )
+        binding.navFavoritesItem.compoundDrawables.filterNotNull().forEach { drawable ->
+            drawable.setTint(if (destinationId == R.id.navigation_favorites) selectedColor else unselectedColor)
+        }
     }
 }
