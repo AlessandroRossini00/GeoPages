@@ -1,0 +1,25 @@
+package it.unipi.a.rossini6.geopages.domain.usecase.page
+
+import it.unipi.a.rossini6.geopages.core.utils.DateUtils
+import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+
+class AddDiaryPageUseCase(
+    private val diaryRepository: DiaryRepository,
+    private val canWritePageHereUseCase: CanWritePageHereUseCase,
+    private val hasUserWrittenTodayUseCase: HasUserWrittenTodayUseCase,
+) {
+    suspend operator fun invoke(
+        page: DiaryPage,
+        userLatitude: Double,
+        userLongitude: Double,
+    ): Boolean {
+        if (page.text.isBlank()) return false
+        if (page.pageDate != DateUtils.todayDateString()) return false
+        if (!canWritePageHereUseCase(page.diaryId, userLatitude, userLongitude)) return false
+        if (hasUserWrittenTodayUseCase(page.diaryId, page.authorId)) return false
+
+        diaryRepository.addPage(page)
+        return true
+    }
+}
