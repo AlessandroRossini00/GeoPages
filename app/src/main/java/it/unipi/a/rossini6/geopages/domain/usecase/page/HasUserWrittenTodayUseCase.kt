@@ -1,10 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.page
 
+import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
+
 import it.unipi.a.rossini6.geopages.core.utils.DateUtils
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 
 class HasUserWrittenTodayUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val diaryRepository: LocalDiaryRepository,
 ) {
     suspend operator fun invoke(diaryId: String, authorId: String): Boolean =
         diaryRepository.hasUserWrittenOnDate(

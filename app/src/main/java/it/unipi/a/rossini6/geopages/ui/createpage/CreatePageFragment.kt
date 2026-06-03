@@ -18,15 +18,13 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
+import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
-import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
 import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
 import it.unipi.a.rossini6.geopages.core.media.ImageManager
-import it.unipi.a.rossini6.geopages.data.local.database.GeoPagesDatabase
-import it.unipi.a.rossini6.geopages.data.repository.LocalAuthRepository
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreatePageBinding
+import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
@@ -50,10 +48,17 @@ class CreatePageFragment : Fragment() {
 
     private val viewModel: CreatePageViewModel by viewModels {
         CreatePageViewModelFactory(
-            context = requireContext().applicationContext,
+            appModule = appModule,
             diaryId = arguments?.getString(ARG_DIARY_ID),
         )
     }
+
+    private val appModule: AppModule
+        get() {
+            val application = requireActivity().application
+            val geoPagesApplication = application as GeoPagesApplication
+            return geoPagesApplication.appModule
+        }
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -330,31 +335,23 @@ class CreatePageFragment : Fragment() {
     }
 
     private class CreatePageViewModelFactory(
-        private val context: android.content.Context,
+        private val appModule: AppModule,
         private val diaryId: String?,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val database = GeoPagesDatabase.getInstance(context)
-            val authRepository = LocalAuthRepository(database.userProfileDao())
-            val diaryRepository = LocalDiaryRepository(
-                diaryDao = database.diaryDao(),
-                diaryPageDao = database.diaryPageDao(),
-                commentDao = database.commentDao(),
-                favoriteDao = database.favoriteDao(),
-            )
-            val canWritePageHere = CanWritePageHereUseCase(diaryRepository)
-            val hasUserWrittenToday = HasUserWrittenTodayUseCase(diaryRepository)
+            val canWritePageHere = CanWritePageHereUseCase(appModule.diaryRepository)
+            val hasUserWrittenToday = HasUserWrittenTodayUseCase(appModule.diaryRepository)
             return CreatePageViewModel(
                 diaryId = diaryId,
-                locationService = LocationService(context),
-                getCurrentUser = GetCurrentUserUseCase(authRepository),
-                createLocalUser = CreateLocalUserUseCase(authRepository),
-                getDiaryById = GetDiaryByIdUseCase(diaryRepository),
+                locationService = appModule.locationService,
+                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
+                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
+                getDiaryById = GetDiaryByIdUseCase(appModule.diaryRepository),
                 canWritePageHere = canWritePageHere,
                 hasUserWrittenToday = hasUserWrittenToday,
                 addDiaryPage = AddDiaryPageUseCase(
-                    diaryRepository = diaryRepository,
+                    diaryRepository = appModule.diaryRepository,
                     canWritePageHereUseCase = canWritePageHere,
                     hasUserWrittenTodayUseCase = hasUserWrittenToday,
                 ),

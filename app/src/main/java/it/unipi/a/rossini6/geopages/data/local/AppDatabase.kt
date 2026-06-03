@@ -1,4 +1,4 @@
-package it.unipi.a.rossini6.geopages.data.local.database
+package it.unipi.a.rossini6.geopages.data.local
 
 import android.content.Context
 import androidx.room.Database
@@ -26,7 +26,7 @@ import it.unipi.a.rossini6.geopages.data.local.entity.UserProfileEntity
     version = 1,
     exportSchema = false,
 )
-abstract class GeoPagesDatabase : RoomDatabase() {
+abstract class AppDatabase : RoomDatabase() {
     abstract fun userProfileDao(): UserProfileDao
     abstract fun diaryDao(): DiaryDao
     abstract fun diaryPageDao(): DiaryPageDao
@@ -37,13 +37,13 @@ abstract class GeoPagesDatabase : RoomDatabase() {
         private const val DATABASE_NAME = "geopages.db"
 
         @Volatile
-        private var instance: GeoPagesDatabase? = null
+        private var instance: AppDatabase? = null
 
-        fun getInstance(context: Context): GeoPagesDatabase =
+        fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
-                    GeoPagesDatabase::class.java,
+                    AppDatabase::class.java,
                     DATABASE_NAME,
                 ).build().also { instance = it }
             }

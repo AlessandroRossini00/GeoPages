@@ -31,13 +31,13 @@ import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
+import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.core.location.LocationResult
 import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
-import it.unipi.a.rossini6.geopages.data.local.database.GeoPagesDatabase
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.databinding.FragmentMapsBinding
+import it.unipi.a.rossini6.geopages.di.AppModule
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
@@ -52,8 +52,15 @@ class MapFragment : Fragment() {
     private val markerIconCache = mutableMapOf<String, BitmapDescriptor>()
 
     private val viewModel: MapViewModel by viewModels {
-        MapViewModelFactory(requireContext().applicationContext)
+        MapViewModelFactory(appModule)
     }
+
+    private val appModule: AppModule
+        get() {
+            val application = requireActivity().application
+            val geoPagesApplication = application as GeoPagesApplication
+            return geoPagesApplication.appModule
+        }
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -78,7 +85,7 @@ class MapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        locationService = LocationService(requireContext().applicationContext)
+        locationService = appModule.locationService
 
         val mapFragment = childFragmentManager.findFragmentById(
             R.id.google_map_container,
@@ -112,18 +119,11 @@ class MapFragment : Fragment() {
     }
 
     private class MapViewModelFactory(
-        private val context: android.content.Context,
+        private val appModule: AppModule,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val database = GeoPagesDatabase.getInstance(context)
-            val repository = LocalDiaryRepository(
-                diaryDao = database.diaryDao(),
-                diaryPageDao = database.diaryPageDao(),
-                commentDao = database.commentDao(),
-                favoriteDao = database.favoriteDao(),
-            )
-            return MapViewModel(repository) as T
+            return MapViewModel(appModule.diaryRepository) as T
         }
     }
 

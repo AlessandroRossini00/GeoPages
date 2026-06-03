@@ -17,13 +17,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.core.location.LocationResult
 import it.unipi.a.rossini6.geopages.core.location.LocationService
-import it.unipi.a.rossini6.geopages.data.local.database.GeoPagesDatabase
-import it.unipi.a.rossini6.geopages.data.repository.LocalAuthRepository
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
+import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
@@ -39,10 +38,17 @@ class DiaryDetailFragment : Fragment() {
 
     private val viewModel: DiaryDetailViewModel by viewModels {
         DiaryDetailViewModelFactory(
-            context = requireContext().applicationContext,
+            appModule = appModule,
             diaryId = arguments?.getString("diaryId"),
         )
     }
+
+    private val appModule: AppModule
+        get() {
+            val application = requireActivity().application
+            val geoPagesApplication = application as GeoPagesApplication
+            return geoPagesApplication.appModule
+        }
 
     private val diaryPagesAdapter = DiaryPagesAdapter { pageId ->
         findNavController().navigate(
@@ -72,7 +78,7 @@ class DiaryDetailFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        locationService = LocationService(requireContext().applicationContext)
+        locationService = appModule.locationService
 
         binding.diaryPagesRecycler.layoutManager = LinearLayoutManager(requireContext())
         binding.diaryPagesRecycler.adapter = diaryPagesAdapter
@@ -157,26 +163,18 @@ class DiaryDetailFragment : Fragment() {
     }
 
     private class DiaryDetailViewModelFactory(
-        private val context: android.content.Context,
+        private val appModule: AppModule,
         private val diaryId: String?,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val database = GeoPagesDatabase.getInstance(context)
-            val authRepository = LocalAuthRepository(database.userProfileDao())
-            val diaryRepository = LocalDiaryRepository(
-                diaryDao = database.diaryDao(),
-                diaryPageDao = database.diaryPageDao(),
-                commentDao = database.commentDao(),
-                favoriteDao = database.favoriteDao(),
-            )
             return DiaryDetailViewModel(
                 diaryId = diaryId,
-                getCurrentUser = GetCurrentUserUseCase(authRepository),
-                getDiaryById = GetDiaryByIdUseCase(diaryRepository),
-                getDiaryPages = GetDiaryPagesUseCase(diaryRepository),
-                getPageComments = GetPageCommentsUseCase(diaryRepository),
-                getFavoritePages = GetFavoritePagesUseCase(diaryRepository),
+                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
+                getDiaryById = GetDiaryByIdUseCase(appModule.diaryRepository),
+                getDiaryPages = GetDiaryPagesUseCase(appModule.diaryRepository),
+                getPageComments = GetPageCommentsUseCase(appModule.diaryRepository),
+                getFavoritePages = GetFavoritePagesUseCase(appModule.diaryRepository),
             ) as T
         }
     }

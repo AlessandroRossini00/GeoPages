@@ -13,11 +13,10 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import it.unipi.a.rossini6.geopages.data.local.database.GeoPagesDatabase
+import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
-import it.unipi.a.rossini6.geopages.data.repository.LocalAuthRepository
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.databinding.FragmentPageDetailBinding
+import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
@@ -33,10 +32,17 @@ class PageDetailFragment : Fragment() {
 
     private val viewModel: PageDetailViewModel by viewModels {
         PageDetailViewModelFactory(
-            context = requireContext().applicationContext,
+            appModule = appModule,
             pageId = arguments?.getString(ARG_PAGE_ID),
         )
     }
+
+    private val appModule: AppModule
+        get() {
+            val application = requireActivity().application
+            val geoPagesApplication = application as GeoPagesApplication
+            return geoPagesApplication.appModule
+        }
 
     private val commentsState = mutableStateOf(emptyList<CommentUiModel>())
     private var lastShownError: String? = null
@@ -179,28 +185,20 @@ class PageDetailFragment : Fragment() {
     }
 
     private class PageDetailViewModelFactory(
-        private val context: android.content.Context,
+        private val appModule: AppModule,
         private val pageId: String?,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val database = GeoPagesDatabase.getInstance(context)
-            val authRepository = LocalAuthRepository(database.userProfileDao())
-            val diaryRepository = LocalDiaryRepository(
-                diaryDao = database.diaryDao(),
-                diaryPageDao = database.diaryPageDao(),
-                commentDao = database.commentDao(),
-                favoriteDao = database.favoriteDao(),
-            )
             return PageDetailViewModel(
                 pageId = pageId,
-                getCurrentUser = GetCurrentUserUseCase(authRepository),
-                createLocalUser = CreateLocalUserUseCase(authRepository),
-                getDiaryPageById = GetDiaryPageByIdUseCase(diaryRepository),
-                getPageComments = GetPageCommentsUseCase(diaryRepository),
-                addComment = AddCommentUseCase(diaryRepository),
-                getFavoritePages = GetFavoritePagesUseCase(diaryRepository),
-                toggleFavorite = ToggleFavoriteUseCase(diaryRepository),
+                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
+                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
+                getDiaryPageById = GetDiaryPageByIdUseCase(appModule.diaryRepository),
+                getPageComments = GetPageCommentsUseCase(appModule.diaryRepository),
+                addComment = AddCommentUseCase(appModule.diaryRepository),
+                getFavoritePages = GetFavoritePagesUseCase(appModule.diaryRepository),
+                toggleFavorite = ToggleFavoriteUseCase(appModule.diaryRepository),
             ) as T
         }
     }

@@ -16,13 +16,11 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
+import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
-import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.media.ImageManager
-import it.unipi.a.rossini6.geopages.data.local.database.GeoPagesDatabase
-import it.unipi.a.rossini6.geopages.data.repository.LocalAuthRepository
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreateDiaryBinding
+import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.CanCreateDiaryHereUseCase
@@ -35,10 +33,15 @@ class CreateDiaryFragment : Fragment() {
     private var pendingCoverImage: ImageManager.LocalImage? = null
 
     private val viewModel: CreateDiaryViewModel by viewModels {
-        CreateDiaryViewModelFactory(
-            context = requireContext().applicationContext,
-        )
+        CreateDiaryViewModelFactory(appModule)
     }
+
+    private val appModule: AppModule
+        get() {
+            val application = requireActivity().application
+            val geoPagesApplication = application as GeoPagesApplication
+            return geoPagesApplication.appModule
+        }
 
     private val takePictureLauncher = registerForActivityResult(
         ActivityResultContracts.TakePicture(),
@@ -183,26 +186,18 @@ class CreateDiaryFragment : Fragment() {
     }
 
     private class CreateDiaryViewModelFactory(
-        private val context: android.content.Context,
+        private val appModule: AppModule,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val database = GeoPagesDatabase.getInstance(context)
-            val authRepository = LocalAuthRepository(database.userProfileDao())
-            val diaryRepository = LocalDiaryRepository(
-                diaryDao = database.diaryDao(),
-                diaryPageDao = database.diaryPageDao(),
-                commentDao = database.commentDao(),
-                favoriteDao = database.favoriteDao(),
-            )
-            val canCreateDiaryHere = CanCreateDiaryHereUseCase(diaryRepository)
+            val canCreateDiaryHere = CanCreateDiaryHereUseCase(appModule.diaryRepository)
             return CreateDiaryViewModel(
-                locationService = LocationService(context),
-                getCurrentUser = GetCurrentUserUseCase(authRepository),
-                createLocalUser = CreateLocalUserUseCase(authRepository),
+                locationService = appModule.locationService,
+                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
+                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
                 canCreateDiaryHere = canCreateDiaryHere,
                 createDiary = CreateDiaryUseCase(
-                    diaryRepository = diaryRepository,
+                    diaryRepository = appModule.diaryRepository,
                     canCreateDiaryHereUseCase = canCreateDiaryHere,
                 ),
             ) as T

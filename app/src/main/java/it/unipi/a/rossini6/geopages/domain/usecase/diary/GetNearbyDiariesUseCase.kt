@@ -1,14 +1,15 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.diary
 
+import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
+
 import it.unipi.a.rossini6.geopages.core.constants.AppConstants
 import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.domain.model.Diary
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class GetNearbyDiariesUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val diaryRepository: LocalDiaryRepository,
 ) {
     operator fun invoke(
         latitude: Double,

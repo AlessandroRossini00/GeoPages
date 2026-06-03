@@ -1,10 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.diary
 
+import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
+
 import it.unipi.a.rossini6.geopages.domain.model.Diary
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 
 class CreateDiaryUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val diaryRepository: LocalDiaryRepository,
     private val canCreateDiaryHereUseCase: CanCreateDiaryHereUseCase,
 ) {
     suspend operator fun invoke(diary: Diary): Boolean {
