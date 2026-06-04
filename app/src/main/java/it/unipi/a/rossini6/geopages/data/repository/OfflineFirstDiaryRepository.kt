@@ -1,0 +1,134 @@
+package it.unipi.a.rossini6.geopages.data.repository
+
+import it.unipi.a.rossini6.geopages.domain.model.Comment
+import it.unipi.a.rossini6.geopages.domain.model.Diary
+import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
+import it.unipi.a.rossini6.geopages.domain.model.Favorite
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+
+class OfflineFirstDiaryRepository(
+    private val localRepository: LocalDiaryRepository,
+    private val remoteRepository: RemoteDiaryRepository,
+) : DiaryRepository {
+    override fun getDiaries(): Flow<List<Diary>> =
+        localRepository.getDiaries()
+
+    override suspend fun refreshDiaries() {
+        runCatching {
+            remoteRepository.getDiaries()
+        }.onSuccess { diaries ->
+            localRepository.upsertDiariesFromRemote(diaries)
+        }
+    }
+
+    override suspend fun getDiaryById(id: String): Diary? {
+        val localDiary = localRepository.getDiaryById(id)
+        if (localDiary != null) return localDiary
+
+        return runCatching {
+            remoteRepository.getDiaryById(id)
+        }.getOrNull()?.also { remoteDiary ->
+            localRepository.upsertDiariesFromRemote(listOf(remoteDiary))
+        }
+    }
+
+    override suspend fun createDiary(diary: Diary) {
+        localRepository.createDiary(diary)
+        runCatching {
+            remoteRepository.upsertDiary(diary)
+        }
+    }
+
+    override fun getDiaryPages(diaryId: String): Flow<List<DiaryPage>> =
+        localRepository.getDiaryPages(diaryId)
+
+    override suspend fun refreshDiaryPages(diaryId: String) {
+        runCatching {
+            remoteRepository.getDiaryPages(diaryId)
+        }.onSuccess { pages ->
+            localRepository.upsertDiaryPagesFromRemote(pages)
+        }
+    }
+
+    override suspend fun getPageById(id: String): DiaryPage? {
+        val localPage = localRepository.getPageById(id)
+        if (localPage != null) return localPage
+
+        return runCatching {
+            remoteRepository.getPageById(id)
+        }.getOrNull()?.also { remotePage ->
+            localRepository.upsertDiaryPagesFromRemote(listOf(remotePage))
+        }
+    }
+
+    override suspend fun addPage(page: DiaryPage) {
+        localRepository.addPage(page)
+        runCatching {
+            remoteRepository.upsertPage(page)
+        }
+    }
+
+    override suspend fun hasUserWrittenOnDate(
+        diaryId: String,
+        authorId: String,
+        pageDate: String,
+    ): Boolean =
+        localRepository.hasUserWrittenOnDate(
+            diaryId = diaryId,
+            authorId = authorId,
+            pageDate = pageDate,
+        )
+
+    override fun getPageComments(pageId: String): Flow<List<Comment>> =
+        localRepository.getPageComments(pageId)
+
+    override suspend fun refreshPageComments(pageId: String) {
+        runCatching {
+            remoteRepository.getPageComments(pageId)
+        }.onSuccess { comments ->
+            localRepository.upsertCommentsFromRemote(comments)
+        }
+    }
+
+    override suspend fun addComment(comment: Comment) {
+        localRepository.addComment(comment)
+        runCatching {
+            remoteRepository.upsertComment(comment)
+        }
+    }
+
+    override suspend fun toggleFavorite(userId: String, pageId: String): Boolean {
+        val wasFavoriteBefore = localRepository.getFavorites(userId)
+            .first()
+            .any { favorite -> favorite.pageId == pageId }
+        val isFavoriteNow = localRepository.toggleFavorite(userId = userId, pageId = pageId)
+
+        runCatching {
+            if (isFavoriteNow) {
+                val favorite = localRepository.getFavorites(userId)
+                    .first()
+                    .firstOrNull { favorite -> favorite.pageId == pageId }
+                if (favorite != null) {
+                    remoteRepository.upsertFavorite(favorite)
+                }
+            } else if (wasFavoriteBefore) {
+                remoteRepository.deleteFavorite(userId = userId, pageId = pageId)
+            }
+        }
+
+        return isFavoriteNow
+    }
+
+    override fun getFavoritePages(userId: String): Flow<List<DiaryPage>> =
+        localRepository.getFavoritePages(userId)
+
+    override suspend fun refreshFavoritePages(userId: String) {
+        runCatching {
+            remoteRepository.getFavorites(userId)
+        }.onSuccess { favorites: List<Favorite> ->
+            localRepository.upsertFavoritesFromRemote(favorites)
+        }
+    }
+}

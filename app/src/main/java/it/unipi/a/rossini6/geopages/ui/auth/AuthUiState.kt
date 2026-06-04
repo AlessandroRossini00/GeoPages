@@ -1,0 +1,12 @@
+package it.unipi.a.rossini6.geopages.ui.auth
+
+data class AuthUiState(
+    val isLoading: Boolean = false,
+    val isRemoteAuthAvailable: Boolean = false,
+    val email: String = "",
+    val password: String = "",
+    val username: String = "",
+    val errorMessage: String? = null,
+    val successMessage: String? = null,
+    val isAuthenticated: Boolean = false,
+)
