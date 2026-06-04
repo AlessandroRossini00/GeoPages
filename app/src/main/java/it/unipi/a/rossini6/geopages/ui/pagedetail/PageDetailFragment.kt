@@ -14,16 +14,8 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
-import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
 import it.unipi.a.rossini6.geopages.databinding.FragmentPageDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.favorite.ToggleFavoriteUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
 
 class PageDetailFragment : Fragment() {
 
@@ -46,7 +38,7 @@ class PageDetailFragment : Fragment() {
 
     private val commentsState = mutableStateOf(emptyList<CommentUiModel>())
     private var lastShownError: String? = null
-    private val audioPlayer by lazy { AudioPlayer(requireContext().applicationContext) }
+    private val audioPlayer by lazy { appModule.audioPlayer }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -192,13 +184,15 @@ class PageDetailFragment : Fragment() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return PageDetailViewModel(
                 pageId = pageId,
-                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
-                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
-                getDiaryPageById = GetDiaryPageByIdUseCase(appModule.diaryRepository),
-                getPageComments = GetPageCommentsUseCase(appModule.diaryRepository),
-                addComment = AddCommentUseCase(appModule.diaryRepository),
-                getFavoritePages = GetFavoritePagesUseCase(appModule.diaryRepository),
-                toggleFavorite = ToggleFavoriteUseCase(appModule.diaryRepository),
+                getCurrentUser = appModule.getCurrentUserUseCase,
+                createLocalUser = appModule.createLocalUserUseCase,
+                getDiaryPageById = appModule.getDiaryPageByIdUseCase,
+                getPageComments = appModule.getPageCommentsUseCase,
+                refreshPageComments = appModule.refreshPageCommentsUseCase,
+                addComment = appModule.addCommentUseCase,
+                getFavoritePages = appModule.getFavoritePagesUseCase,
+                refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
+                toggleFavorite = appModule.toggleFavoriteUseCase,
             ) as T
         }
     }

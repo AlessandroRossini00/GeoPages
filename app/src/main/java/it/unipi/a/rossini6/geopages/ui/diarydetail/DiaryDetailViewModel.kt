@@ -12,7 +12,9 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -27,8 +29,10 @@ class DiaryDetailViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val getDiaryById: GetDiaryByIdUseCase,
     private val getDiaryPages: GetDiaryPagesUseCase,
+    private val refreshDiaryPages: RefreshDiaryPagesUseCase,
     private val getPageComments: GetPageCommentsUseCase,
     private val getFavoritePages: GetFavoritePagesUseCase,
+    private val refreshFavoritePages: RefreshFavoritePagesUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
 
@@ -47,6 +51,10 @@ class DiaryDetailViewModel(
         }
 
         val user = getCurrentUser()
+        refreshDiaryPages(diaryId)
+        if (user != null) {
+            refreshFavoritePages(user.id)
+        }
         val favoritePagesFlow = user?.let { currentUser ->
             getFavoritePages(currentUser.id).map { pages -> pages.map { it.id }.toSet() }
         } ?: flowOf(emptySet())

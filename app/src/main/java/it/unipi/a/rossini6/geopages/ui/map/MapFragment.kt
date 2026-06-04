@@ -123,7 +123,10 @@ class MapFragment : Fragment() {
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MapViewModel(appModule.diaryRepository) as T
+            return MapViewModel(
+                diaryRepository = appModule.diaryRepository,
+                refreshDiaries = appModule.refreshDiariesUseCase,
+            ) as T
         }
     }
 

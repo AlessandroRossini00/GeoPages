@@ -21,10 +21,6 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreateDiaryBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.diary.CanCreateDiaryHereUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.diary.CreateDiaryUseCase
 
 class CreateDiaryFragment : Fragment() {
 
@@ -190,16 +186,12 @@ class CreateDiaryFragment : Fragment() {
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val canCreateDiaryHere = CanCreateDiaryHereUseCase(appModule.diaryRepository)
             return CreateDiaryViewModel(
                 locationService = appModule.locationService,
-                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
-                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
-                canCreateDiaryHere = canCreateDiaryHere,
-                createDiary = CreateDiaryUseCase(
-                    diaryRepository = appModule.diaryRepository,
-                    canCreateDiaryHereUseCase = canCreateDiaryHere,
-                ),
+                getCurrentUser = appModule.getCurrentUserUseCase,
+                createLocalUser = appModule.createLocalUserUseCase,
+                canCreateDiaryHere = appModule.canCreateDiaryHereUseCase,
+                createDiary = appModule.createDiaryUseCase,
             ) as T
         }
     }

@@ -1,0 +1,107 @@
+alter table public.profiles enable row level security;
+alter table public.diaries enable row level security;
+alter table public.diary_pages enable row level security;
+alter table public.comments enable row level security;
+alter table public.favorites enable row level security;
+
+// PROFILO
+create policy "Profiles are readable by everyone"
+on public.profiles
+for select
+using (true);
+
+create policy "Users can insert their own profile"
+on public.profiles
+for insert
+to authenticated
+with check ((select auth.uid()) = id);
+
+create policy "Users can update their own profile"
+on public.profiles
+for update
+to authenticated
+using ((select auth.uid()) = id)
+with check ((select auth.uid()) = id);
+
+
+// DIARI
+create policy "Diaries are readable by everyone"
+on public.diaries
+for select
+using (true);
+
+create policy "Authenticated users can create their own diaries"
+on public.diaries
+for insert
+to authenticated
+with check ((select auth.uid()) = created_by);
+
+create policy "Diary creators can update their diaries"
+on public.diaries
+for update
+to authenticated
+using ((select auth.uid()) = created_by)
+with check ((select auth.uid()) = created_by);
+
+// PAGINE
+create policy "Diary pages are readable by everyone"
+on public.diary_pages
+for select
+using (true);
+
+create policy "Authenticated users can create their own diary pages"
+on public.diary_pages
+for insert
+to authenticated
+with check ((select auth.uid()) = author_id);
+
+create policy "Page authors can update their pages"
+on public.diary_pages
+for update
+to authenticated
+using ((select auth.uid()) = author_id)
+with check ((select auth.uid()) = author_id);
+
+// COMMENTI
+create policy "Comments are readable by everyone"
+on public.comments
+for select
+using (true);
+
+create policy "Authenticated users can create their own comments"
+on public.comments
+for insert
+to authenticated
+with check ((select auth.uid()) = author_id);
+
+create policy "Comment authors can update their comments"
+on public.comments
+for update
+to authenticated
+using ((select auth.uid()) = author_id)
+with check ((select auth.uid()) = author_id);
+
+create policy "Comment authors can delete their comments"
+on public.comments
+for delete
+to authenticated
+using ((select auth.uid()) = author_id);
+
+//PREFERITI
+create policy "Users can read their own favorites"
+on public.favorites
+for select
+to authenticated
+using ((select auth.uid()) = user_id);
+
+create policy "Users can create their own favorites"
+on public.favorites
+for insert
+to authenticated
+with check ((select auth.uid()) = user_id);
+
+create policy "Users can delete their own favorites"
+on public.favorites
+for delete
+to authenticated
+using ((select auth.uid()) = user_id);

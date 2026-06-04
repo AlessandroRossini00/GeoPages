@@ -23,11 +23,6 @@ import it.unipi.a.rossini6.geopages.core.location.LocationResult
 import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
 import kotlinx.coroutines.launch
 
 class DiaryDetailFragment : Fragment() {
@@ -170,11 +165,13 @@ class DiaryDetailFragment : Fragment() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return DiaryDetailViewModel(
                 diaryId = diaryId,
-                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
-                getDiaryById = GetDiaryByIdUseCase(appModule.diaryRepository),
-                getDiaryPages = GetDiaryPagesUseCase(appModule.diaryRepository),
-                getPageComments = GetPageCommentsUseCase(appModule.diaryRepository),
-                getFavoritePages = GetFavoritePagesUseCase(appModule.diaryRepository),
+                getCurrentUser = appModule.getCurrentUserUseCase,
+                getDiaryById = appModule.getDiaryByIdUseCase,
+                getDiaryPages = appModule.getDiaryPagesUseCase,
+                refreshDiaryPages = appModule.refreshDiaryPagesUseCase,
+                getPageComments = appModule.getPageCommentsUseCase,
+                getFavoritePages = appModule.getFavoritePagesUseCase,
+                refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
             ) as T
         }
     }

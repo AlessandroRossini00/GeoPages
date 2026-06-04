@@ -1,0 +1,58 @@
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null,
+  avatar_uri text,
+  created_at bigint not null
+);
+
+create table public.diaries (
+  id uuid primary key,
+  created_by uuid not null references public.profiles(id) on delete cascade,
+  cover_image_uri text not null,
+  latitude double precision not null,
+  longitude double precision not null,
+  address text,
+  created_at bigint not null
+);
+
+create table public.diary_pages (
+  id uuid primary key,
+  diary_id uuid not null references public.diaries(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  page_date text not null,
+  text text not null,
+  image_uri text,
+  audio_uri text,
+  created_at bigint not null,
+  constraint diary_pages_one_per_day unique (diary_id, author_id, page_date)
+);
+
+create table public.comments (
+  id uuid primary key,
+  page_id uuid not null references public.diary_pages(id) on delete cascade,
+  author_id uuid not null references public.profiles(id) on delete cascade,
+  text text not null,
+  created_at bigint not null
+);
+
+create table public.favorites (
+  id uuid primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  page_id uuid not null references public.diary_pages(id) on delete cascade,
+  created_at bigint not null,
+  constraint favorites_unique_user_page unique (user_id, page_id)
+);
+
+create index diaries_created_by_idx on public.diaries(created_by);
+create index diaries_created_at_idx on public.diaries(created_at desc);
+
+create index diary_pages_diary_id_idx on public.diary_pages(diary_id);
+create index diary_pages_author_id_idx on public.diary_pages(author_id);
+create index diary_pages_created_at_idx on public.diary_pages(created_at asc);
+
+create index comments_page_id_idx on public.comments(page_id);
+create index comments_author_id_idx on public.comments(author_id);
+create index comments_created_at_idx on public.comments(created_at asc);
+
+create index favorites_user_id_idx on public.favorites(user_id);
+create index favorites_page_id_idx on public.favorites(page_id);

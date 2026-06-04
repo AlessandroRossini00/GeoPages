@@ -15,8 +15,6 @@ import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.di.AppModule
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
 
 class FavoritesFragment : Fragment() {
 
@@ -70,8 +68,9 @@ class FavoritesFragment : Fragment() {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return FavoritesViewModel(
-                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
-                getFavoritePages = GetFavoritePagesUseCase(appModule.diaryRepository),
+                getCurrentUser = appModule.getCurrentUserUseCase,
+                getFavoritePages = appModule.getFavoritePagesUseCase,
+                refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
             ) as T
         }
     }

@@ -1,19 +1,22 @@
 package it.unipi.a.rossini6.geopages.ui.map
 
-import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
-
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
+import androidx.lifecycle.viewModelScope
 import it.unipi.a.rossini6.geopages.core.constants.AppConstants
 import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.RefreshDiariesUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class MapViewModel(
-    diaryRepository: LocalDiaryRepository,
+    diaryRepository: DiaryRepository,
+    private val refreshDiaries: RefreshDiariesUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
 
@@ -57,6 +60,12 @@ class MapViewModel(
             emit(MapUiState(errorMessage = error.message))
         }
         .asLiveData()
+
+    init {
+        viewModelScope.launch {
+            refreshDiaries()
+        }
+    }
 
     fun setUserLocation(location: UserLocation) {
         userLocation.value = location

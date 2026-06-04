@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import it.unipi.a.rossini6.geopages.data.local.entity.DiaryEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -17,4 +18,7 @@ interface DiaryDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(diary: DiaryEntity)
+
+    @Upsert
+    suspend fun upsertAll(diaries: List<DiaryEntity>)
 }

@@ -20,17 +20,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
-import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
 import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
 import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreatePageBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.page.AddDiaryPageUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.page.CanWritePageHereUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
 import java.io.File
 
 class CreatePageFragment : Fragment() {
@@ -43,8 +36,8 @@ class CreatePageFragment : Fragment() {
     private var currentPageImageFile: File? = null
     private var currentPageAudioFile: File? = null
     private var isRecordingAudio = false
-    private val audioRecorder by lazy { AudioRecorder(requireContext().applicationContext) }
-    private val audioPlayer by lazy { AudioPlayer(requireContext().applicationContext) }
+    private val audioRecorder by lazy { appModule.audioRecorder }
+    private val audioPlayer by lazy { appModule.audioPlayer }
 
     private val viewModel: CreatePageViewModel by viewModels {
         CreatePageViewModelFactory(
@@ -340,21 +333,15 @@ class CreatePageFragment : Fragment() {
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            val canWritePageHere = CanWritePageHereUseCase(appModule.diaryRepository)
-            val hasUserWrittenToday = HasUserWrittenTodayUseCase(appModule.diaryRepository)
             return CreatePageViewModel(
                 diaryId = diaryId,
                 locationService = appModule.locationService,
-                getCurrentUser = GetCurrentUserUseCase(appModule.authRepository),
-                createLocalUser = CreateLocalUserUseCase(appModule.authRepository),
-                getDiaryById = GetDiaryByIdUseCase(appModule.diaryRepository),
-                canWritePageHere = canWritePageHere,
-                hasUserWrittenToday = hasUserWrittenToday,
-                addDiaryPage = AddDiaryPageUseCase(
-                    diaryRepository = appModule.diaryRepository,
-                    canWritePageHereUseCase = canWritePageHere,
-                    hasUserWrittenTodayUseCase = hasUserWrittenToday,
-                ),
+                getCurrentUser = appModule.getCurrentUserUseCase,
+                createLocalUser = appModule.createLocalUserUseCase,
+                getDiaryById = appModule.getDiaryByIdUseCase,
+                canWritePageHere = appModule.canWritePageHereUseCase,
+                hasUserWrittenToday = appModule.hasUserWrittenTodayUseCase,
+                addDiaryPage = appModule.addDiaryPageUseCase,
             ) as T
         }
     }

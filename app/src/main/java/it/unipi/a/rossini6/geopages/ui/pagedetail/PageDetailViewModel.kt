@@ -13,7 +13,9 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.comment.RefreshPageCommentsUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.ToggleFavoriteUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
 import kotlinx.coroutines.flow.catch
@@ -27,8 +29,10 @@ class PageDetailViewModel(
     private val createLocalUser: CreateLocalUserUseCase,
     private val getDiaryPageById: GetDiaryPageByIdUseCase,
     private val getPageComments: GetPageCommentsUseCase,
+    private val refreshPageComments: RefreshPageCommentsUseCase,
     private val addComment: AddCommentUseCase,
     private val getFavoritePages: GetFavoritePagesUseCase,
+    private val refreshFavoritePages: RefreshFavoritePagesUseCase,
     private val toggleFavorite: ToggleFavoriteUseCase,
 ) : ViewModel() {
 
@@ -124,6 +128,9 @@ class PageDetailViewModel(
 
                 user = loadedUser
                 page = loadedPage
+
+                refreshPageComments(loadedPage.id)
+                refreshFavoritePages(loadedUser.id)
 
                 val commentsFlow = getPageComments(loadedPage.id)
                 val favoriteFlow = getFavoritePages(loadedUser.id)

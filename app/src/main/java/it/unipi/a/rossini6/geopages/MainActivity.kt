@@ -1,7 +1,9 @@
 package it.unipi.a.rossini6.geopages
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.navigation.findNavController
@@ -60,6 +62,7 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.navigation_create_diary,
                 R.id.navigation_create_page,
+                R.id.navigation_auth,
                 R.id.navigation_page_detail -> hideMainNavigation()
             }
         }
@@ -80,6 +83,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        handleAuthDeeplink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAuthDeeplink(intent)
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -120,5 +131,22 @@ class MainActivity : AppCompatActivity() {
         binding.navFavoritesItem.compoundDrawables.filterNotNull().forEach { drawable ->
             drawable.setTint(if (destinationId == R.id.navigation_favorites) selectedColor else unselectedColor)
         }
+    }
+
+    private fun handleAuthDeeplink(intent: Intent) {
+        val appModule = (application as GeoPagesApplication).appModule
+        appModule.handleAuthDeeplink(
+            intent = intent,
+            onSessionSuccess = {
+                findNavController(R.id.nav_host_fragment_activity_main).navigate(R.id.navigation_map)
+            },
+            onError = { error ->
+                Toast.makeText(
+                    this,
+                    error.message ?: "Errore durante il callback di autenticazione.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
+        )
     }
 }

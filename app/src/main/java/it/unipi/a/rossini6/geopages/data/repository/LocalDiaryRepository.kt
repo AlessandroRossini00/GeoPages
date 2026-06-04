@@ -10,6 +10,7 @@ import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -19,28 +20,40 @@ class LocalDiaryRepository(
     private val diaryPageDao: DiaryPageDao,
     private val commentDao: CommentDao,
     private val favoriteDao: FavoriteDao,
-) {
-    fun getDiaries(): Flow<List<Diary>> =
+) : DiaryRepository {
+    override fun getDiaries(): Flow<List<Diary>> =
         diaryDao.observeAll().map { diaries -> diaries.map { it.toDomain() } }
 
-    suspend fun getDiaryById(id: String): Diary? =
+    override suspend fun refreshDiaries() = Unit
+
+    suspend fun upsertDiariesFromRemote(diaries: List<Diary>) {
+        diaryDao.upsertAll(diaries.map { it.toEntity() })
+    }
+
+    override suspend fun getDiaryById(id: String): Diary? =
         diaryDao.getById(id)?.toDomain()
 
-    suspend fun createDiary(diary: Diary) {
+    override suspend fun createDiary(diary: Diary) {
         diaryDao.insert(diary.toEntity())
     }
 
-    fun getDiaryPages(diaryId: String): Flow<List<DiaryPage>> =
+    override fun getDiaryPages(diaryId: String): Flow<List<DiaryPage>> =
         diaryPageDao.observeByDiaryId(diaryId).map { pages -> pages.map { it.toDomain() } }
 
-    suspend fun getPageById(id: String): DiaryPage? =
+    override suspend fun refreshDiaryPages(diaryId: String) = Unit
+
+    suspend fun upsertDiaryPagesFromRemote(pages: List<DiaryPage>) {
+        diaryPageDao.upsertAll(pages.map { it.toEntity() })
+    }
+
+    override suspend fun getPageById(id: String): DiaryPage? =
         diaryPageDao.getById(id)?.toDomain()
 
-    suspend fun addPage(page: DiaryPage) {
+    override suspend fun addPage(page: DiaryPage) {
         diaryPageDao.insert(page.toEntity())
     }
 
-    suspend fun hasUserWrittenOnDate(
+    override suspend fun hasUserWrittenOnDate(
         diaryId: String,
         authorId: String,
         pageDate: String,
@@ -51,14 +64,20 @@ class LocalDiaryRepository(
             pageDate = pageDate,
         )
 
-    fun getPageComments(pageId: String): Flow<List<Comment>> =
+    override fun getPageComments(pageId: String): Flow<List<Comment>> =
         commentDao.observeByPageId(pageId).map { comments -> comments.map { it.toDomain() } }
 
-    suspend fun addComment(comment: Comment) {
+    override suspend fun refreshPageComments(pageId: String) = Unit
+
+    suspend fun upsertCommentsFromRemote(comments: List<Comment>) {
+        commentDao.upsertAll(comments.map { it.toEntity() })
+    }
+
+    override suspend fun addComment(comment: Comment) {
         commentDao.insert(comment.toEntity())
     }
 
-    suspend fun toggleFavorite(userId: String, pageId: String): Boolean {
+    override suspend fun toggleFavorite(userId: String, pageId: String): Boolean {
         val existingFavorite = favoriteDao.getByUserAndPage(userId = userId, pageId = pageId)
         return if (existingFavorite == null) {
             favoriteDao.insert(
@@ -76,6 +95,15 @@ class LocalDiaryRepository(
         }
     }
 
-    fun getFavoritePages(userId: String): Flow<List<DiaryPage>> =
+    override fun getFavoritePages(userId: String): Flow<List<DiaryPage>> =
         favoriteDao.observeFavoritePages(userId).map { pages -> pages.map { it.toDomain() } }
+
+    override suspend fun refreshFavoritePages(userId: String) = Unit
+
+    fun getFavorites(userId: String): Flow<List<Favorite>> =
+        favoriteDao.observeByUser(userId).map { favorites -> favorites.map { it.toDomain() } }
+
+    suspend fun upsertFavoritesFromRemote(favorites: List<Favorite>) {
+        favoriteDao.upsertAll(favorites.map { it.toEntity() })
+    }
 }
