@@ -25,6 +25,7 @@ class CreateDiaryViewModel(
 ) : ViewModel() {
 
     private var currentLocation: UserLocation? = null
+    private var pendingCoverImageUri: String? = null
 
     private val _uiState = MutableLiveData(CreateDiaryUiState())
     val uiState: LiveData<CreateDiaryUiState> = _uiState
@@ -36,6 +37,7 @@ class CreateDiaryViewModel(
                 is LocationResult.Success -> {
                     currentLocation = result.location
                     checkCreationAvailability(result.location)
+                    createDiaryIfReady()
                 }
 
                 LocationResult.PermissionMissing -> showLocationError(
@@ -58,14 +60,15 @@ class CreateDiaryViewModel(
     }
 
     fun createDiaryWithCover(coverImageUri: String) {
+        pendingCoverImageUri = coverImageUri
+        createDiaryIfReady()
+    }
+
+    private fun createDiaryIfReady() {
         if (_uiState.value?.isLoading == true) return
-        val location = currentLocation
-        if (location == null) {
-            _uiState.value = currentState().copy(
-                errorMessage = "Prima serve rilevare la posizione corrente.",
-            )
-            return
-        }
+
+        val coverImageUri = pendingCoverImageUri ?: return
+        val location = currentLocation ?: return
 
         viewModelScope.launch {
             _uiState.value = currentState().copy(isLoading = true, errorMessage = null)
@@ -93,6 +96,7 @@ class CreateDiaryViewModel(
 
                 val wasCreated = createDiary(diary)
                 _uiState.value = if (wasCreated) {
+                    pendingCoverImageUri = null
                     currentState().copy(
                         isLoading = false,
                         canCreateDiaryHere = true,

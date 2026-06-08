@@ -44,6 +44,12 @@ class LocalDiaryRepository(
 
     override suspend fun refreshDiaries() = Unit
 
+    override suspend fun refreshNearbyDiaries(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double,
+    ) = Unit
+
     suspend fun upsertDiariesFromRemote(diaries: List<Diary>) {
         diaryDao.upsertAll(diaries.map { it.toEntity(SyncStatus.SYNCED) })
     }
@@ -61,6 +67,9 @@ class LocalDiaryRepository(
 
     suspend fun getPendingDiaries(): List<Diary> =
         diaryDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
+
+    suspend fun getLocalDiaries(): List<Diary> =
+        diaryDao.getAll().map { it.toDomain() }
 
     override fun getDiaryPages(diaryId: String): Flow<List<DiaryPage>> =
         diaryPageDao.observeByDiaryId(diaryId).map { pages -> pages.map { it.toDomain() } }

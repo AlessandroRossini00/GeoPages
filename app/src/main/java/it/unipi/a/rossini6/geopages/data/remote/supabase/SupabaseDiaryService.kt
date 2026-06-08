@@ -12,10 +12,30 @@ class SupabaseDiaryService(
             .select()
             .decodeList<DiaryDto>()
 
+    suspend fun getDiariesInBounds(
+        minLatitude: Double,
+        maxLatitude: Double,
+        minLongitude: Double,
+        maxLongitude: Double,
+    ): List<DiaryDto> =
+        client.from(TABLE_DIARIES)
+            .select {
+                filter {
+                    gte("latitude", minLatitude)
+                    lte("latitude", maxLatitude)
+                    gte("longitude", minLongitude)
+                    lte("longitude", maxLongitude)
+                }
+            }
+            .decodeList<DiaryDto>()
+
     suspend fun getDiaryById(id: String): DiaryDto? =
         getDiaries().firstOrNull { diary -> diary.id == id }
 
     suspend fun upsertDiary(diary: DiaryDto) {
+        require(diary.coverImageUri.startsWith("http://") || diary.coverImageUri.startsWith("https://")) {
+            "La cover remota del diario deve essere un URL Supabase Storage."
+        }
         client.from(TABLE_DIARIES).upsert(diary)
     }
 

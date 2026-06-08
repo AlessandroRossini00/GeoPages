@@ -34,6 +34,64 @@ with check (
   and (storage.foldername(name))[1] = auth.uid()::text
 );
 
+// STORAGE DIARY COVERS
+create policy "Users can read diary covers"
+on storage.objects
+for select
+to public
+using (bucket_id = 'diary-covers');
+
+create policy "Users can upload their own diary covers"
+on storage.objects
+for insert
+to authenticated
+with check (
+  bucket_id = 'diary-covers'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+create policy "Users can update their own diary covers"
+on storage.objects
+for update
+to authenticated
+using (
+  bucket_id = 'diary-covers'
+  and (storage.foldername(name))[1] = auth.uid()::text
+)
+with check (
+  bucket_id = 'diary-covers'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+// STORAGE PAGE IMAGES
+create policy "Users can read page images"
+on storage.objects
+for select
+to public
+using (bucket_id = 'page-images');
+
+create policy "Users can upload their own page images"
+on storage.objects
+for insert
+to authenticated
+with check (
+  bucket_id = 'page-images'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+create policy "Users can update their own page images"
+on storage.objects
+for update
+to authenticated
+using (
+  bucket_id = 'page-images'
+  and (storage.foldername(name))[1] = auth.uid()::text
+)
+with check (
+  bucket_id = 'page-images'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
 // PROFILO
 create policy "Profiles are readable by everyone"
 on public.profiles

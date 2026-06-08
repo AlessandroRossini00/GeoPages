@@ -6,8 +6,11 @@ import it.unipi.a.rossini6.geopages.data.repository.RemoteDiaryRepository
 class PendingSyncManager(
     private val localRepository: LocalDiaryRepository,
     private val remoteRepository: RemoteDiaryRepository,
+    private val ensureAuthenticatedSession: suspend () -> Boolean = { true },
 ) {
     suspend fun syncPendingData() {
+        if (!ensureAuthenticatedSession()) return
+
         syncDiaries()
         syncPages()
         syncComments()

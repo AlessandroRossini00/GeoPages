@@ -9,6 +9,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import io.github.jan.supabase.auth.auth
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.data.repository.RemoteDiaryRepository
@@ -29,6 +30,7 @@ class SyncProvider(
         PendingSyncManager(
             localRepository = localDiaryRepository,
             remoteRepository = remoteRepository,
+            ensureAuthenticatedSession = ::ensureAuthenticatedSession,
         )
     }
 
@@ -64,7 +66,7 @@ class SyncProvider(
 
         WorkManager.getInstance(applicationContext).enqueueUniqueWork(
             SYNC_ONE_TIME_WORK_NAME,
-            ExistingWorkPolicy.KEEP,
+            ExistingWorkPolicy.REPLACE,
             syncRequest,
         )
     }
@@ -73,6 +75,14 @@ class SyncProvider(
         Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
+
+    private suspend fun ensureAuthenticatedSession(): Boolean {
+        val auth = supabaseClientProvider?.client?.auth ?: return false
+        auth.awaitInitialization()
+        if (auth.currentSessionOrNull() != null) return true
+
+        return auth.loadFromStorage()
+    }
 
     private companion object {
         const val SYNC_WORK_NAME = "geopages_pending_sync"

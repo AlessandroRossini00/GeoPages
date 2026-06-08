@@ -23,6 +23,7 @@ import it.unipi.a.rossini6.geopages.core.location.LocationResult
 import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
 import kotlinx.coroutines.launch
 
 class DiaryDetailFragment : Fragment() {
@@ -77,6 +78,9 @@ class DiaryDetailFragment : Fragment() {
 
         binding.diaryPagesRecycler.layoutManager = LinearLayoutManager(requireContext())
         binding.diaryPagesRecycler.adapter = diaryPagesAdapter
+        binding.diaryDetailCreatePageButton.setOnClickListener {
+            navigateToCreatePage()
+        }
         requestCurrentLocation()
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
@@ -110,12 +114,26 @@ class DiaryDetailFragment : Fragment() {
         binding.diaryDetailPosition.text = state.positionText
         binding.diaryDetailCreatedBy.text = state.createdByText
         binding.diaryDetailCreatedAt.text = state.createdAtText
+        binding.diaryDetailCreatePageButton.isEnabled = !state.diaryId.isNullOrBlank()
 
         if (state.coverImageUri.isNullOrBlank()) {
             binding.diaryCoverImage.setImageResource(R.drawable.ic_map_24)
         } else {
             binding.diaryCoverImage.setImageURI(Uri.parse(state.coverImageUri))
         }
+    }
+
+    private fun navigateToCreatePage() {
+        val diaryId = viewModel.uiState.value?.diaryId ?: arguments?.getString(ARG_DIARY_ID)
+        if (diaryId.isNullOrBlank()) {
+            showToast("Diario non disponibile.")
+            return
+        }
+
+        findNavController().navigate(
+            R.id.navigation_create_page,
+            Bundle().apply { putString(CreatePageFragment.ARG_DIARY_ID, diaryId) },
+        )
     }
 
     private fun requestCurrentLocation() {
@@ -174,5 +192,9 @@ class DiaryDetailFragment : Fragment() {
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
             ) as T
         }
+    }
+
+    companion object {
+        const val ARG_DIARY_ID = "diaryId"
     }
 }

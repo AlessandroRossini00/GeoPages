@@ -14,7 +14,6 @@ import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import it.unipi.a.rossini6.geopages.databinding.ActivityMainBinding
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
-import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
 
 class MainActivity : AppCompatActivity(), GlobalLoadingHost {
 
@@ -37,16 +36,17 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             )
         )
         setupActionBarWithNavController(navController, appBarConfiguration)
+        supportActionBar?.hide()
 
         binding.navMapItem.setOnClickListener {
             if (navController.currentDestination?.id != R.id.navigation_map) {
-                navController.navigate(R.id.navigation_map)
+                navController.navigateToTopLevelDestination(R.id.navigation_map)
             }
         }
 
         binding.navFavoritesItem.setOnClickListener {
             if (navController.currentDestination?.id != R.id.navigation_favorites) {
-                navController.navigate(R.id.navigation_favorites)
+                navController.navigateToTopLevelDestination(R.id.navigation_favorites)
             }
         }
 
@@ -59,13 +59,9 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
                     contentDescription = getString(R.string.fab_create_diary)
                 )
 
-                R.id.navigation_diary_detail -> showMainNavigation(
-                    iconResId = R.drawable.ic_note_add_24,
-                    contentDescription = getString(R.string.fab_create_page)
-                )
-
                 R.id.navigation_create_diary,
                 R.id.navigation_create_page,
+                R.id.navigation_diary_detail,
                 R.id.navigation_auth_gate,
                 R.id.navigation_auth,
                 R.id.navigation_register,
@@ -79,16 +75,6 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             when (navController.currentDestination?.id) {
                 R.id.navigation_map,
                 R.id.navigation_favorites -> navController.navigate(R.id.navigation_create_diary)
-
-                R.id.navigation_diary_detail -> {
-                    val diaryId = navController.currentBackStackEntry
-                        ?.arguments
-                        ?.getString(CreatePageFragment.ARG_DIARY_ID)
-                    navController.navigate(
-                        R.id.navigation_create_page,
-                        Bundle().apply { putString(CreatePageFragment.ARG_DIARY_ID, diaryId) },
-                    )
-                }
             }
         }
 
@@ -145,6 +131,20 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         binding.bottomBar.visibility = View.GONE
         binding.mainFab.visibility = View.GONE
         binding.mainFab.isClickable = false
+    }
+
+    private fun androidx.navigation.NavController.navigateToTopLevelDestination(destinationId: Int) {
+        navigate(
+            destinationId,
+            null,
+            navOptions {
+                popUpTo(R.id.navigation_map) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            },
+        )
     }
 
     private fun updateBottomNavigationSelection(destinationId: Int) {

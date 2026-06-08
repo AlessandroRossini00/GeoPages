@@ -19,12 +19,17 @@ class MapViewModel(
     private val refreshDiaries: RefreshDiariesUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
+    private val isRefreshing = MutableStateFlow(false)
+    private val refreshError = MutableStateFlow<String?>(null)
+    private var lastRefreshLocation: UserLocation? = null
 
     val uiState: LiveData<MapUiState> = combine(
         diaryRepository.getDiaries(),
         userLocation,
         diaryRepository.observePendingSyncCount(),
-    ) { diaries, location, pendingSyncCount ->
+        isRefreshing,
+        refreshError,
+    ) { diaries, location, pendingSyncCount, isRefreshing, refreshError ->
             val nearbyDiaries = if (location == null) {
                 diaries
             } else {
@@ -38,6 +43,7 @@ class MapViewModel(
                 }
             }
             MapUiState(
+                isLoading = isRefreshing,
                 markers = nearbyDiaries.mapIndexed { index, diary ->
                     val distanceText = location?.let {
                         val distanceMeters = DistanceCalculator.distanceMeters(
@@ -58,6 +64,7 @@ class MapViewModel(
                     )
                 },
                 pendingSyncCount = pendingSyncCount,
+                errorMessage = refreshError,
             )
         }
         .catch { error ->
@@ -65,14 +72,42 @@ class MapViewModel(
         }
         .asLiveData()
 
-    init {
-        viewModelScope.launch {
-            refreshDiaries()
+    fun setUserLocation(location: UserLocation) {
+        userLocation.value = location
+
+        val previousRefreshLocation = lastRefreshLocation
+        val shouldRefresh = previousRefreshLocation == null ||
+            DistanceCalculator.distanceMeters(
+                startLatitude = previousRefreshLocation.latitude,
+                startLongitude = previousRefreshLocation.longitude,
+                endLatitude = location.latitude,
+                endLongitude = location.longitude,
+            ) >= MIN_REFRESH_DISTANCE_METERS
+
+        if (shouldRefresh) {
+            lastRefreshLocation = location
+            refreshRemoteDiaries(location)
         }
     }
 
-    fun setUserLocation(location: UserLocation) {
-        userLocation.value = location
+    private fun refreshRemoteDiaries(location: UserLocation) {
+        if (isRefreshing.value) return
+
+        viewModelScope.launch {
+            isRefreshing.value = true
+            refreshError.value = null
+            try {
+                refreshDiaries.nearby(
+                    latitude = location.latitude,
+                    longitude = location.longitude,
+                    radiusMeters = AppConstants.DIARY_SEARCH_RADIUS_METERS,
+                )
+            } catch (error: Exception) {
+                refreshError.value = error.message ?: "Errore durante il download dei diari."
+            } finally {
+                isRefreshing.value = false
+            }
+        }
     }
 
     private fun formatDistance(distanceMeters: Double): String =
@@ -81,4 +116,8 @@ class MapViewModel(
         } else {
             "%.1f km da te".format(distanceMeters / 1000)
         }
+
+    private companion object {
+        const val MIN_REFRESH_DISTANCE_METERS = 100.0
+    }
 }

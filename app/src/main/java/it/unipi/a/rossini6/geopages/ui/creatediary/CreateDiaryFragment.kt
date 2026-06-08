@@ -16,6 +16,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
+import androidx.navigation.navOptions
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreateDiaryBinding
@@ -84,8 +85,14 @@ class CreateDiaryFragment : Fragment() {
             state.createdDiaryId?.let { diaryId ->
                 viewModel.onNavigationHandled()
                 findNavController().navigate(
-                    R.id.navigation_diary_detail,
-                    Bundle().apply { putString("diaryId", diaryId) },
+                    R.id.navigation_map,
+                    null,
+                    navOptions {
+                        popUpTo(R.id.navigation_create_diary) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    },
                 )
             }
         }

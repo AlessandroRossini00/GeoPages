@@ -39,6 +39,14 @@ class RepositoryProvider(
         LocalProfileRepository(database.userProfileDao())
     }
 
+    private val supabaseStorageService: SupabaseStorageService? by lazy {
+        val supabaseClient = supabaseClientProvider?.client ?: return@lazy null
+        SupabaseStorageService(
+            context = applicationContext,
+            client = supabaseClient,
+        )
+    }
+
     val profileRepository: ProfileRepository by lazy {
         val supabaseClient = supabaseClientProvider?.client
         if (supabaseClient == null) {
@@ -46,10 +54,7 @@ class RepositoryProvider(
         } else {
             RemoteProfileRepository(
                 authService = SupabaseAuthService(supabaseClient),
-                storageService = SupabaseStorageService(
-                    context = applicationContext,
-                    client = supabaseClient,
-                ),
+                storageService = requireNotNull(supabaseStorageService),
                 localProfileRepository = localProfileRepository,
             )
         }
@@ -83,6 +88,7 @@ class RepositoryProvider(
             pageService = SupabasePageService(supabaseClient),
             commentService = SupabaseCommentService(supabaseClient),
             favoriteService = SupabaseFavoriteService(supabaseClient),
+            storageService = requireNotNull(supabaseStorageService),
         )
     }
 

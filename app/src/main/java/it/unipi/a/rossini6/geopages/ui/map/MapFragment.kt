@@ -232,14 +232,6 @@ class MapFragment : Fragment() {
     private fun renderMap(state: MapUiState) {
         val map = googleMap ?: return
         map.clear()
-        latestUserLocation?.let { location ->
-            map.addMarker(
-                MarkerOptions()
-                    .position(LatLng(location.latitude, location.longitude))
-                    .title(getString(R.string.map_user_location_marker))
-                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_AZURE)),
-            )
-        }
         state.markers.forEach { marker ->
             val mapMarker = map.addMarker(
                 MarkerOptions()
@@ -254,13 +246,19 @@ class MapFragment : Fragment() {
 
     private fun diaryMarkerIcon(coverImageUri: String?): BitmapDescriptor {
         val cacheKey = coverImageUri?.takeIf { it.isNotBlank() } ?: DEFAULT_MARKER_ICON_KEY
-        return markerIconCache.getOrPut(cacheKey) {
-            val sourceBitmap = coverImageUri
-                ?.takeIf { it.isNotBlank() }
-                ?.let { loadBitmapFromUri(it) }
-                ?: defaultDiaryCoverBitmap()
-            BitmapDescriptorFactory.fromBitmap(sourceBitmap.toCircularMarkerBitmap())
+        markerIconCache[cacheKey]?.let { cachedIcon ->
+            return cachedIcon
         }
+
+        val sourceBitmap = coverImageUri
+            ?.takeIf { it.isNotBlank() }
+            ?.let { loadBitmapFromUri(it) }
+        if (sourceBitmap == null) {
+            return BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_GREEN)
+        }
+
+        return BitmapDescriptorFactory.fromBitmap(sourceBitmap.toCircularMarkerBitmap())
+            .also { markerIconCache[cacheKey] = it }
     }
 
     private fun loadBitmapFromUri(uriString: String): Bitmap? =
@@ -269,17 +267,6 @@ class MapFragment : Fragment() {
                 BitmapFactory.decodeStream(input)
             }
         }.getOrNull()
-
-    private fun defaultDiaryCoverBitmap(): Bitmap {
-        val drawable = requireNotNull(
-            ContextCompat.getDrawable(requireContext(), R.drawable.ic_diary_cover_default),
-        )
-        val bitmap = Bitmap.createBitmap(MARKER_IMAGE_SIZE_PX, MARKER_IMAGE_SIZE_PX, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        return bitmap
-    }
 
     private fun Bitmap.toCircularMarkerBitmap(): Bitmap {
         val output = Bitmap.createBitmap(MARKER_TOTAL_SIZE_PX, MARKER_TOTAL_SIZE_PX, Bitmap.Config.ARGB_8888)

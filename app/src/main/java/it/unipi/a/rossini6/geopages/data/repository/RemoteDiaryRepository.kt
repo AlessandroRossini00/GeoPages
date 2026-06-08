@@ -6,35 +6,82 @@ import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseCommentService
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseDiaryService
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseFavoriteService
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabasePageService
+import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseStorageService
+import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
+import kotlin.math.cos
 
 class RemoteDiaryRepository(
     private val diaryService: SupabaseDiaryService,
     private val pageService: SupabasePageService,
     private val commentService: SupabaseCommentService,
     private val favoriteService: SupabaseFavoriteService,
+    private val storageService: SupabaseStorageService,
 ) {
     suspend fun getDiaries(): List<Diary> =
-        diaryService.getDiaries().map { diary -> diary.toDomain() }
+        diaryService.getDiaries().map { diary -> diary.toDomain().withLocalDiaryCover() }
+
+    suspend fun getNearbyDiaries(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double,
+    ): List<Diary> {
+        val latitudeDelta = radiusMeters / METERS_PER_LATITUDE_DEGREE
+        val longitudeDelta = radiusMeters / longitudeMetersPerDegree(latitude)
+
+        return diaryService.getDiariesInBounds(
+            minLatitude = latitude - latitudeDelta,
+            maxLatitude = latitude + latitudeDelta,
+            minLongitude = longitude - longitudeDelta,
+            maxLongitude = longitude + longitudeDelta,
+        )
+            .map { diary -> diary.toDomain() }
+            .filter { diary ->
+                DistanceCalculator.distanceMeters(
+                    startLatitude = latitude,
+                    startLongitude = longitude,
+                    endLatitude = diary.latitude,
+                    endLongitude = diary.longitude,
+                ) <= radiusMeters
+            }
+            .map { diary -> diary.withLocalDiaryCover() }
+    }
 
     suspend fun getDiaryById(id: String): Diary? =
-        diaryService.getDiaryById(id)?.toDomain()
+        diaryService.getDiaryById(id)?.toDomain()?.withLocalDiaryCover()
 
-    suspend fun upsertDiary(diary: Diary) {
-        diaryService.upsertDiary(diary.toDto())
+    suspend fun upsertDiary(diary: Diary): String {
+        val remoteCoverImageUrl = storageService.uploadDiaryCover(
+            userId = diary.createdBy,
+            diaryId = diary.id,
+            coverImageUri = diary.coverImageUri,
+        )
+        diaryService.upsertDiary(
+            diary.copy(coverImageUri = remoteCoverImageUrl).toDto(),
+        )
+        return remoteCoverImageUrl
     }
 
     suspend fun getDiaryPages(diaryId: String): List<DiaryPage> =
-        pageService.getPagesByDiaryId(diaryId).map { page -> page.toDomain() }
+        pageService.getPagesByDiaryId(diaryId).map { page -> page.toDomain().withLocalPageImage() }
 
     suspend fun getPageById(id: String): DiaryPage? =
-        pageService.getPageById(id)?.toDomain()
+        pageService.getPageById(id)?.toDomain()?.withLocalPageImage()
 
     suspend fun upsertPage(page: DiaryPage) {
-        pageService.upsertPage(page.toDto())
+        val remoteImageUrl = page.imageUri?.let { imageUri ->
+            storageService.uploadPageImage(
+                userId = page.authorId,
+                pageId = page.id,
+                imageUri = imageUri,
+            )
+        }
+        pageService.upsertPage(
+            page.copy(imageUri = remoteImageUrl).toDto(),
+        )
     }
 
     suspend fun getPageComments(pageId: String): List<Comment> =
@@ -53,5 +100,30 @@ class RemoteDiaryRepository(
 
     suspend fun deleteFavorite(userId: String, pageId: String) {
         favoriteService.deleteFavorite(userId = userId, pageId = pageId)
+    }
+
+    private suspend fun Diary.withLocalDiaryCover(): Diary {
+        val localCoverImageUri = runCatching {
+            storageService.downloadDiaryCover(coverImageUri)
+        }.getOrDefault(coverImageUri)
+        return copy(coverImageUri = localCoverImageUri)
+    }
+
+    private suspend fun DiaryPage.withLocalPageImage(): DiaryPage {
+        val remoteImageUri = imageUri ?: return this
+        val localImageUri = runCatching {
+            storageService.downloadPageImage(remoteImageUri)
+        }.getOrDefault(remoteImageUri)
+        return copy(imageUri = localImageUri)
+    }
+
+    private fun longitudeMetersPerDegree(latitude: Double): Double {
+        val meters = METERS_PER_LATITUDE_DEGREE * cos(Math.toRadians(latitude))
+        return meters.coerceAtLeast(MIN_LONGITUDE_METERS_PER_DEGREE)
+    }
+
+    private companion object {
+        const val METERS_PER_LATITUDE_DEGREE = 111_320.0
+        const val MIN_LONGITUDE_METERS_PER_DEGREE = 1.0
     }
 }

@@ -10,6 +10,12 @@ interface DiaryRepository {
 
     suspend fun refreshDiaries()
 
+    suspend fun refreshNearbyDiaries(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double,
+    )
+
     suspend fun getDiaryById(id: String): Diary?
 
     suspend fun createDiary(diary: Diary)

@@ -2,25 +2,90 @@ package it.unipi.a.rossini6.geopages.data.remote.supabase
 
 import android.content.Context
 import android.net.Uri
+import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
+import java.io.FileOutputStream
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class SupabaseStorageService(
     private val context: Context,
     private val client: SupabaseClient,
 ) {
-    suspend fun uploadAvatar(userId: String, avatarUri: String): String {
-        if (avatarUri.startsWith("http://") || avatarUri.startsWith("https://")) {
-            return avatarUri
+    suspend fun uploadAvatar(userId: String, avatarUri: String): String =
+        uploadImage(
+            bucketName = BUCKET_AVATARS,
+            path = "$userId/avatar.jpg",
+            imageUri = avatarUri,
+            errorMessage = "Foto profilo non leggibile.",
+        )
+
+    suspend fun uploadDiaryCover(userId: String, diaryId: String, coverImageUri: String): String =
+        uploadImage(
+            bucketName = BUCKET_DIARY_COVERS,
+            path = "$userId/$diaryId/cover.jpg",
+            imageUri = coverImageUri,
+            errorMessage = "Foto copertina non leggibile.",
+        )
+
+    suspend fun uploadPageImage(userId: String, pageId: String, imageUri: String): String =
+        uploadImage(
+            bucketName = BUCKET_PAGE_IMAGES,
+            path = "$userId/$pageId/image.jpg",
+            imageUri = imageUri,
+            errorMessage = "Foto pagina non leggibile.",
+        )
+
+    suspend fun downloadDiaryCover(coverImageUrl: String): String =
+        withContext(Dispatchers.IO) {
+            if (!coverImageUrl.startsWith("http://") && !coverImageUrl.startsWith("https://")) {
+                return@withContext coverImageUrl
+            }
+
+            val localImage = ImageManager.createDiaryCoverImage(context)
+            URL(coverImageUrl).openStream().use { input ->
+                FileOutputStream(localImage.file).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            localImage.uri.toString()
         }
 
-        val bytes = context.contentResolver.openInputStream(Uri.parse(avatarUri))?.use { input ->
-            input.readBytes()
-        } ?: error("Foto profilo non leggibile.")
+    suspend fun downloadPageImage(imageUrl: String): String =
+        withContext(Dispatchers.IO) {
+            if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
+                return@withContext imageUrl
+            }
 
-        val path = "$userId/avatar.jpg"
-        val bucket = client.storage.from(BUCKET_AVATARS)
+            val localImage = ImageManager.createPageImage(context)
+            URL(imageUrl).openStream().use { input ->
+                FileOutputStream(localImage.file).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            localImage.uri.toString()
+        }
+
+    private suspend fun uploadImage(
+        bucketName: String,
+        path: String,
+        imageUri: String,
+        errorMessage: String,
+    ): String {
+        if (imageUri.startsWith("http://") || imageUri.startsWith("https://")) {
+            return imageUri
+        }
+
+        val bytes = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(Uri.parse(imageUri))?.use { input ->
+                input.readBytes()
+            }
+        } ?: error(errorMessage)
+
+        val bucket = client.storage.from(bucketName)
         bucket.upload(path = path, data = bytes) {
             upsert = true
             contentType = ContentType.Image.JPEG
@@ -30,5 +95,7 @@ class SupabaseStorageService(
 
     private companion object {
         const val BUCKET_AVATARS = "avatars"
+        const val BUCKET_DIARY_COVERS = "diary-covers"
+        const val BUCKET_PAGE_IMAGES = "page-images"
     }
 }

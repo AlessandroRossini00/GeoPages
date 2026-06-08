@@ -1,12 +1,14 @@
 package it.unipi.a.rossini6.geopages.ui.createpage
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,6 +100,15 @@ class CreatePageFragment : Fragment() {
         binding.createPageText.doAfterTextChanged { text ->
             viewModel.onTextChanged(text?.toString().orEmpty())
         }
+        binding.createPageText.setOnFocusChangeListener { _, hasFocus ->
+            setKeyboardDismissOverlaysVisible(hasFocus)
+        }
+        binding.createPageKeyboardTopDismissOverlay.setOnClickListener {
+            hideKeyboard()
+        }
+        binding.createPageKeyboardBottomDismissOverlay.setOnClickListener {
+            hideKeyboard()
+        }
         binding.createPageSaveButton.setOnClickListener {
             viewModel.savePage()
         }
@@ -161,24 +172,29 @@ class CreatePageFragment : Fragment() {
     }
 
     private fun renderState(state: CreatePageUiState) {
-        binding.createPageProgress.visibility =
-            if (state.isLoading || state.isSaving) View.VISIBLE else View.GONE
+        val isBusy = state.isLoading || state.isSaving
+        binding.createPageProgress.visibility = if (isBusy) View.VISIBLE else View.GONE
+        setCreatePageContentVisible(!isBusy)
+        if (isBusy) {
+            setKeyboardDismissOverlaysVisible(false)
+        }
+
         binding.createPageDiaryTitle.text = state.diaryTitle
         binding.createPagePosition.text = listOf(state.positionText, state.distanceText)
             .filter { it.isNotBlank() }
             .joinToString(separator = "\n")
-        binding.createPageText.isEnabled = !state.isLoading && !state.isSaving && canSaveForRules(state)
-        binding.createPagePhotoButton.isEnabled = !state.isLoading && !state.isSaving && !isRecordingAudio
-        binding.createPageAudioButton.isEnabled = !state.isLoading && !state.isSaving
-        binding.createPagePlayAudioButton.isEnabled = !state.isLoading && !state.isSaving && !isRecordingAudio
+        binding.createPageText.isEnabled = !isBusy && canSaveForRules(state)
+        binding.createPagePhotoButton.isEnabled = !isBusy && !isRecordingAudio
+        binding.createPageAudioButton.isEnabled = !isBusy
+        binding.createPagePlayAudioButton.isEnabled = !isBusy && !isRecordingAudio
         binding.createPageSaveButton.isEnabled =
-            !state.isLoading &&
-                !state.isSaving &&
+            !isBusy &&
                 !isRecordingAudio &&
                 canSaveForRules(state) &&
                 state.text.isNotBlank()
         val hasImage = !state.imageUri.isNullOrBlank()
-        binding.createPagePhotoPreview.visibility = if (hasImage) View.VISIBLE else View.GONE
+        binding.createPagePhotoPreview.visibility =
+            if (!isBusy && hasImage) View.VISIBLE else View.GONE
         binding.createPagePhotoButton.text = getString(R.string.create_page_photo_button)
         if (!state.imageUri.isNullOrBlank()) {
             binding.createPagePhotoPreview.apply {
@@ -189,7 +205,7 @@ class CreatePageFragment : Fragment() {
         }
         val hasAudio = !state.audioUri.isNullOrBlank()
         binding.createPageAudioReviewActions.visibility =
-            if (hasAudio && !isRecordingAudio) View.VISIBLE else View.GONE
+            if (!isBusy && hasAudio && !isRecordingAudio) View.VISIBLE else View.GONE
         binding.createPageAudioStatus.text = when {
             isRecordingAudio -> getString(R.string.create_page_audio_recording)
             hasAudio -> getString(R.string.create_page_audio_attached)
@@ -218,6 +234,18 @@ class CreatePageFragment : Fragment() {
 
     private fun canSaveForRules(state: CreatePageUiState): Boolean =
         state.canWritePageHere == true && state.hasUserWrittenToday == false
+
+    private fun setCreatePageContentVisible(isVisible: Boolean) {
+        val visibility = if (isVisible) View.VISIBLE else View.GONE
+        binding.createPageTitle.visibility = visibility
+        binding.createPageDiaryTitle.visibility = visibility
+        binding.createPagePosition.visibility = visibility
+        binding.createPageAvailability.visibility = visibility
+        binding.createPageMediaActions.visibility = visibility
+        binding.createPageAudioStatus.visibility = visibility
+        binding.createPageText.visibility = visibility
+        binding.createPageSaveButton.visibility = visibility
+    }
 
     private fun requestCurrentLocation() {
         val hasFineLocation = ContextCompat.checkSelfPermission(
@@ -328,6 +356,20 @@ class CreatePageFragment : Fragment() {
         if (!didStart) {
             showToast(getString(R.string.page_detail_audio_unavailable))
         }
+    }
+
+    private fun hideKeyboard() {
+        binding.createPageText.clearFocus()
+        setKeyboardDismissOverlaysVisible(false)
+        val inputMethodManager = requireContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.hideSoftInputFromWindow(binding.createPageText.windowToken, 0)
+    }
+
+    private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
+        val visibility = if (isVisible) View.VISIBLE else View.GONE
+        binding.createPageKeyboardTopDismissOverlay.visibility = visibility
+        binding.createPageKeyboardBottomDismissOverlay.visibility = visibility
     }
 
     private fun showToast(message: String) {

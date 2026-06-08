@@ -33,6 +33,22 @@ class OfflineFirstDiaryRepository(
         }
     }
 
+    override suspend fun refreshNearbyDiaries(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double,
+    ) {
+        runCatching {
+            remoteRepository.getNearbyDiaries(
+                latitude = latitude,
+                longitude = longitude,
+                radiusMeters = radiusMeters,
+            )
+        }.onSuccess { diaries ->
+            localRepository.upsertDiariesFromRemote(diaries)
+        }
+    }
+
     override suspend fun getDiaryById(id: String): Diary? {
         val localDiary = localRepository.getDiaryById(id)
         if (localDiary != null) return localDiary

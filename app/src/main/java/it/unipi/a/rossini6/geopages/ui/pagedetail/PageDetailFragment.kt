@@ -1,10 +1,12 @@
 package it.unipi.a.rossini6.geopages.ui.pagedetail
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -61,6 +63,15 @@ class PageDetailFragment : Fragment() {
 
         binding.pageCommentInput.doAfterTextChanged { text ->
             viewModel.onCommentDraftChanged(text?.toString().orEmpty())
+        }
+        binding.pageCommentInput.setOnFocusChangeListener { _, hasFocus ->
+            setKeyboardDismissOverlaysVisible(hasFocus)
+        }
+        binding.pageKeyboardTopDismissOverlay.setOnClickListener {
+            hideKeyboard()
+        }
+        binding.pageKeyboardBottomDismissOverlay.setOnClickListener {
+            hideKeyboard()
         }
         binding.pageAddCommentButton.setOnClickListener {
             viewModel.addComment()
@@ -168,6 +179,20 @@ class PageDetailFragment : Fragment() {
                 Toast.LENGTH_SHORT,
             ).show()
         }
+    }
+
+    private fun hideKeyboard() {
+        binding.pageCommentInput.clearFocus()
+        setKeyboardDismissOverlaysVisible(false)
+        val inputMethodManager = requireContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.hideSoftInputFromWindow(binding.pageCommentInput.windowToken, 0)
+    }
+
+    private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
+        val visibility = if (isVisible) View.VISIBLE else View.GONE
+        binding.pageKeyboardTopDismissOverlay.visibility = visibility
+        binding.pageKeyboardBottomDismissOverlay.visibility = visibility
     }
 
     private fun showToast(message: String) {

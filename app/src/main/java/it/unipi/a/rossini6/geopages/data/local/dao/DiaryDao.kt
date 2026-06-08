@@ -19,6 +19,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diaries WHERE syncStatus = :syncStatus ORDER BY createdAt ASC")
     suspend fun getBySyncStatus(syncStatus: String): List<DiaryEntity>
 
+    @Query("SELECT * FROM diaries ORDER BY createdAt DESC")
+    suspend fun getAll(): List<DiaryEntity>
+
     @Query("SELECT COUNT(*) FROM diaries WHERE syncStatus != :syncedStatus")
     fun observePendingSyncCount(syncedStatus: String): Flow<Int>
 
@@ -30,4 +33,5 @@ interface DiaryDao {
 
     @Query("UPDATE diaries SET syncStatus = :syncStatus WHERE id = :id")
     suspend fun updateSyncStatus(id: String, syncStatus: String)
+
 }
