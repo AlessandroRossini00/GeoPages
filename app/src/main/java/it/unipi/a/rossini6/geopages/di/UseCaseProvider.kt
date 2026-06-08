@@ -1,0 +1,167 @@
+package it.unipi.a.rossini6.geopages.di
+
+import it.unipi.a.rossini6.geopages.domain.repository.AuthRepository
+import it.unipi.a.rossini6.geopages.domain.repository.CommentRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
+import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.CompleteUserProfileUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByUsernameUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.HasRemoteSessionUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.IsRemoteAuthAvailableUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignOutUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignUpUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.ValidateUserProfileUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.comment.RefreshPageCommentsUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.CanCreateDiaryHereUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.CreateDiaryUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetNearbyDiariesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.RefreshDiariesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.favorite.ToggleFavoriteUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.AddDiaryPageUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.CanWritePageHereUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
+
+class UseCaseProvider(
+    private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
+    private val diaryRepository: DiaryRepository,
+    private val diaryPageRepository: DiaryPageRepository,
+    private val commentRepository: CommentRepository,
+    private val favoriteRepository: FavoriteRepository,
+) {
+    val getCurrentUserUseCase: GetCurrentUserUseCase by lazy {
+        GetCurrentUserUseCase(profileRepository)
+    }
+
+    val getUserProfileByUsernameUseCase: GetUserProfileByUsernameUseCase by lazy {
+        GetUserProfileByUsernameUseCase(profileRepository)
+    }
+
+    val validateUserProfileUseCase: ValidateUserProfileUseCase by lazy {
+        ValidateUserProfileUseCase()
+    }
+
+    val completeUserProfileUseCase: CompleteUserProfileUseCase by lazy {
+        CompleteUserProfileUseCase(
+            profileRepository = profileRepository,
+            validateUserProfile = validateUserProfileUseCase,
+        )
+    }
+
+    val createLocalUserUseCase: CreateLocalUserUseCase by lazy {
+        CreateLocalUserUseCase(profileRepository)
+    }
+
+    val isRemoteAuthAvailableUseCase: IsRemoteAuthAvailableUseCase by lazy {
+        IsRemoteAuthAvailableUseCase(authRepository)
+    }
+
+    val hasRemoteSessionUseCase: HasRemoteSessionUseCase by lazy {
+        HasRemoteSessionUseCase(authRepository)
+    }
+
+    val signInUseCase: SignInUseCase by lazy {
+        SignInUseCase(authRepository)
+    }
+
+    val signUpUseCase: SignUpUseCase by lazy {
+        SignUpUseCase(authRepository)
+    }
+
+    val signInWithGoogleUseCase: SignInWithGoogleUseCase by lazy {
+        SignInWithGoogleUseCase(authRepository)
+    }
+
+    val signOutUseCase: SignOutUseCase by lazy {
+        SignOutUseCase(authRepository)
+    }
+
+    val getNearbyDiariesUseCase: GetNearbyDiariesUseCase by lazy {
+        GetNearbyDiariesUseCase(diaryRepository)
+    }
+
+    val refreshDiariesUseCase: RefreshDiariesUseCase by lazy {
+        RefreshDiariesUseCase(diaryRepository)
+    }
+
+    val getDiaryByIdUseCase: GetDiaryByIdUseCase by lazy {
+        GetDiaryByIdUseCase(diaryRepository)
+    }
+
+    val createDiaryUseCase: CreateDiaryUseCase by lazy {
+        CreateDiaryUseCase(
+            diaryRepository = diaryRepository,
+            canCreateDiaryHereUseCase = canCreateDiaryHereUseCase,
+        )
+    }
+
+    val canCreateDiaryHereUseCase: CanCreateDiaryHereUseCase by lazy {
+        CanCreateDiaryHereUseCase(diaryRepository)
+    }
+
+    val getDiaryPagesUseCase: GetDiaryPagesUseCase by lazy {
+        GetDiaryPagesUseCase(diaryPageRepository)
+    }
+
+    val refreshDiaryPagesUseCase: RefreshDiaryPagesUseCase by lazy {
+        RefreshDiaryPagesUseCase(diaryPageRepository)
+    }
+
+    val getDiaryPageByIdUseCase: GetDiaryPageByIdUseCase by lazy {
+        GetDiaryPageByIdUseCase(diaryPageRepository)
+    }
+
+    val addDiaryPageUseCase: AddDiaryPageUseCase by lazy {
+        AddDiaryPageUseCase(
+            diaryPageRepository = diaryPageRepository,
+            canWritePageHereUseCase = canWritePageHereUseCase,
+            hasUserWrittenTodayUseCase = hasUserWrittenTodayUseCase,
+        )
+    }
+
+    val canWritePageHereUseCase: CanWritePageHereUseCase by lazy {
+        CanWritePageHereUseCase(diaryRepository)
+    }
+
+    val hasUserWrittenTodayUseCase: HasUserWrittenTodayUseCase by lazy {
+        HasUserWrittenTodayUseCase(diaryPageRepository)
+    }
+
+    val getPageCommentsUseCase: GetPageCommentsUseCase by lazy {
+        GetPageCommentsUseCase(commentRepository)
+    }
+
+    val refreshPageCommentsUseCase: RefreshPageCommentsUseCase by lazy {
+        RefreshPageCommentsUseCase(commentRepository)
+    }
+
+    val addCommentUseCase: AddCommentUseCase by lazy {
+        AddCommentUseCase(commentRepository)
+    }
+
+    val getFavoritePagesUseCase: GetFavoritePagesUseCase by lazy {
+        GetFavoritePagesUseCase(favoriteRepository)
+    }
+
+    val refreshFavoritePagesUseCase: RefreshFavoritePagesUseCase by lazy {
+        RefreshFavoritePagesUseCase(favoriteRepository)
+    }
+
+    val toggleFavoriteUseCase: ToggleFavoriteUseCase by lazy {
+        ToggleFavoriteUseCase(favoriteRepository)
+    }
+}
