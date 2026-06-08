@@ -16,9 +16,18 @@ interface DiaryDao {
     @Query("SELECT * FROM diaries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DiaryEntity?
 
+    @Query("SELECT * FROM diaries WHERE syncStatus = :syncStatus ORDER BY createdAt ASC")
+    suspend fun getBySyncStatus(syncStatus: String): List<DiaryEntity>
+
+    @Query("SELECT COUNT(*) FROM diaries WHERE syncStatus != :syncedStatus")
+    fun observePendingSyncCount(syncedStatus: String): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(diary: DiaryEntity)
 
     @Upsert
     suspend fun upsertAll(diaries: List<DiaryEntity>)
+
+    @Query("UPDATE diaries SET syncStatus = :syncStatus WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, syncStatus: String)
 }

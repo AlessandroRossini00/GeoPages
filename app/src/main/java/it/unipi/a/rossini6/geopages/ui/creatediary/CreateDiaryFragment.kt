@@ -1,8 +1,8 @@
 package it.unipi.a.rossini6.geopages.ui.creatediary
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -18,15 +18,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
-import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreateDiaryBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 
 class CreateDiaryFragment : Fragment() {
 
     private var _binding: FragmentCreateDiaryBinding? = null
     private val binding get() = _binding!!
-    private var pendingCoverImage: ImageManager.LocalImage? = null
 
     private val viewModel: CreateDiaryViewModel by viewModels {
         CreateDiaryViewModelFactory(appModule)
@@ -38,24 +37,6 @@ class CreateDiaryFragment : Fragment() {
             val geoPagesApplication = application as GeoPagesApplication
             return geoPagesApplication.appModule
         }
-
-    private val takePictureLauncher = registerForActivityResult(
-        ActivityResultContracts.TakePicture(),
-    ) { didTakePicture ->
-        val coverImage = pendingCoverImage
-        if (didTakePicture && coverImage != null) {
-            _binding?.createDiaryCoverImage?.apply {
-                setPadding(0, 0, 0, 0)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setImageURI(coverImage.uri)
-            }
-            viewModel.createDiaryWithCover(coverImage.uri.toString())
-        } else {
-            ImageManager.deleteImageIfEmpty(coverImage?.file)
-            showToast(getString(R.string.create_diary_camera_cancelled))
-        }
-        pendingCoverImage = null
-    }
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -96,6 +77,7 @@ class CreateDiaryFragment : Fragment() {
             startCoverCapture()
         }
         requestCurrentLocation()
+        observeCameraResult()
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
@@ -112,6 +94,23 @@ class CreateDiaryFragment : Fragment() {
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
+    }
+
+    private fun observeCameraResult() {
+        /*
+         * CameraCaptureFragment salva il risultato nel SavedStateHandle del Fragment
+         * precedente. Questo evita di usare la fotocamera di sistema con TakePicture()
+         * e mantiene lo scatto dentro l'app con CameraX.
+         */
+        val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle ?: return
+        savedStateHandle
+            .getLiveData<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+            .observe(viewLifecycleOwner) { imageUri ->
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
+                showCoverImage(imageUri)
+                viewModel.createDiaryWithCover(imageUri)
+            }
     }
 
     private fun renderState(state: CreateDiaryUiState) {
@@ -163,15 +162,26 @@ class CreateDiaryFragment : Fragment() {
     }
 
     private fun launchCameraForCover() {
-        val coverImage = ImageManager.createDiaryCoverImage(requireContext())
-        pendingCoverImage = coverImage
+        /*
+         * Passiamo solo il tipo di immagine. Il Fragment CameraX decidera dove
+         * creare il file fisico tramite ImageManager e poi ci restituira l'URI.
+         */
+        findNavController().navigate(
+            R.id.navigation_camera_capture,
+            Bundle().apply {
+                putString(
+                    CameraCaptureFragment.ARG_IMAGE_TYPE,
+                    CameraCaptureFragment.IMAGE_TYPE_DIARY_COVER,
+                )
+            },
+        )
+    }
 
-        try {
-            takePictureLauncher.launch(coverImage.uri)
-        } catch (_: ActivityNotFoundException) {
-            ImageManager.deleteImageIfEmpty(coverImage.file)
-            pendingCoverImage = null
-            showToast(getString(R.string.create_diary_camera_unavailable))
+    private fun showCoverImage(imageUri: String) {
+        _binding?.createDiaryCoverImage?.apply {
+            setPadding(0, 0, 0, 0)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageURI(Uri.parse(imageUri))
         }
     }
 

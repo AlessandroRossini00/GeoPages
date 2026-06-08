@@ -1,12 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.auth
 
-import it.unipi.a.rossini6.geopages.domain.repository.AuthRepository
-
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
+import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
 
 class GetCurrentUserUseCase(
-    private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
 ) {
     suspend operator fun invoke(): UserProfile? =
-        authRepository.getCurrentUser()
+        profileRepository.getCurrentUser()
 }

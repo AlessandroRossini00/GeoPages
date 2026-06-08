@@ -12,4 +12,5 @@ data class DiaryEntity(
     val longitude: Double,
     val address: String?,
     val createdAt: Long,
+    val syncStatus: String,
 )

@@ -47,6 +47,20 @@ class LocationService(
         }
     }
 
+    fun getLastKnownLocation(): LocationResult {
+        if (!hasLocationPermission()) return LocationResult.PermissionMissing
+
+        val providers = enabledProviders()
+        if (providers.isEmpty()) return LocationResult.ProviderDisabled
+
+        val location = bestLastKnownLocation(providers)
+        return if (location == null) {
+            LocationResult.Unavailable
+        } else {
+            LocationResult.Success(location.toUserLocation())
+        }
+    }
+
     private fun enabledProviders(): List<String> =
         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { provider ->

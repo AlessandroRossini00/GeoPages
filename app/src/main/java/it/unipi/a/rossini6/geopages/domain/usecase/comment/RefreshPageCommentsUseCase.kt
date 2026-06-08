@@ -1,11 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.comment
 
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.CommentRepository
 
 class RefreshPageCommentsUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val commentRepository: CommentRepository,
 ) {
     suspend operator fun invoke(pageId: String) {
-        diaryRepository.refreshPageComments(pageId)
+        commentRepository.refreshPageComments(pageId)
     }
 }

@@ -20,8 +20,11 @@ class MapViewModel(
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
 
-    val uiState: LiveData<MapUiState> = diaryRepository.getDiaries()
-        .combine(userLocation) { diaries, location ->
+    val uiState: LiveData<MapUiState> = combine(
+        diaryRepository.getDiaries(),
+        userLocation,
+        diaryRepository.observePendingSyncCount(),
+    ) { diaries, location, pendingSyncCount ->
             val nearbyDiaries = if (location == null) {
                 diaries
             } else {
@@ -54,6 +57,7 @@ class MapViewModel(
                         longitude = diary.longitude,
                     )
                 },
+                pendingSyncCount = pendingSyncCount,
             )
         }
         .catch { error ->

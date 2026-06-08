@@ -1,11 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.favorite
 
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 
 
 class ToggleFavoriteUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val favoriteRepository: FavoriteRepository,
 ) {
     suspend operator fun invoke(userId: String, pageId: String): Boolean =
-        diaryRepository.toggleFavorite(userId = userId, pageId = pageId)
+        favoriteRepository.toggleFavorite(userId = userId, pageId = pageId)
 }

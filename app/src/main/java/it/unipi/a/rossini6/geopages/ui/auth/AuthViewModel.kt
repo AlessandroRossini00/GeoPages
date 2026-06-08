@@ -31,7 +31,8 @@ class AuthViewModel(
 
     init {
         viewModelScope.launch {
-            if (hasRemoteSession()) {
+            val profile = getCurrentUser()
+            if (hasRemoteSession() && profile?.isComplete == true) {
                 _uiState.value = currentState().copy(isAuthenticated = true)
             }
         }
@@ -43,6 +44,10 @@ class AuthViewModel(
 
     fun onPasswordChanged(password: String) {
         _uiState.value = currentState().copy(password = password, errorMessage = null)
+    }
+
+    fun onConfirmPasswordChanged(confirmPassword: String) {
+        _uiState.value = currentState().copy(confirmPassword = confirmPassword, errorMessage = null)
     }
 
     fun onUsernameChanged(username: String) {
@@ -57,7 +62,6 @@ class AuthViewModel(
         }
         submit {
             signIn(email = state.email, password = state.password)
-                ?: throw IllegalStateException("Credenziali non valide.")
         }
     }
 
@@ -67,12 +71,16 @@ class AuthViewModel(
             _uiState.value = state.copy(errorMessage = "Configura Supabase prima di registrarti.")
             return
         }
+        if (state.password != state.confirmPassword) {
+            _uiState.value = state.copy(errorMessage = "Le password non coincidono.")
+            return
+        }
         submit {
             signUp(
                 email = state.email,
                 password = state.password,
                 username = state.username,
-            ) ?: throw IllegalStateException("Registrazione avviata. Controlla la tua email se la conferma e attiva.")
+            )
         }
     }
 
@@ -107,27 +115,38 @@ class AuthViewModel(
                     UserProfile(
                         id = IdGenerator.generateId(),
                         username = "Utente locale",
+                        fullName = null,
+                        birthDate = null,
                         avatarUri = null,
                         createdAt = System.currentTimeMillis(),
                     ),
                 )
             }
-            _uiState.value = currentState().copy(isAuthenticated = true)
+            val profile = getCurrentUser()
+            _uiState.value = currentState().copy(
+                isAuthenticated = profile?.isComplete == true,
+                requiresProfileCompletion = profile?.isComplete != true,
+            )
         }
     }
 
     fun onNavigationHandled() {
-        _uiState.value = currentState().copy(isAuthenticated = false)
+        _uiState.value = currentState().copy(
+            isAuthenticated = false,
+            requiresProfileCompletion = false,
+        )
     }
 
-    private fun submit(block: suspend () -> UserProfile) {
+    private fun submit(block: suspend () -> Unit) {
         viewModelScope.launch {
             _uiState.value = currentState().copy(isLoading = true, errorMessage = null)
             try {
                 block()
+                val profile = getCurrentUser()
                 _uiState.value = currentState().copy(
                     isLoading = false,
-                    isAuthenticated = true,
+                    isAuthenticated = profile?.isComplete == true,
+                    requiresProfileCompletion = profile?.isComplete != true,
                 )
             } catch (error: Exception) {
                 _uiState.value = currentState().copy(

@@ -6,14 +6,30 @@ import io.github.jan.supabase.auth.providers.OAuthProvider
 import io.github.jan.supabase.auth.providers.invoke
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.user.UserInfo
+import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.from
 import it.unipi.a.rossini6.geopages.data.remote.dto.UserProfileDto
+import io.ktor.client.plugins.HttpRequestTimeoutException
 
 class SupabaseAuthService(
     private val client: SupabaseClient,
 ) {
     fun currentUser(): UserInfo? =
         client.auth.currentUserOrNull()
+
+    suspend fun validatedCurrentUser(): UserInfo? {
+        val localUser = currentUser() ?: return null
+        return try {
+            client.auth.retrieveUserForCurrentSession(updateSession = true)
+        } catch (_: HttpRequestException) {
+            localUser
+        } catch (_: HttpRequestTimeoutException) {
+            localUser
+        } catch (_: Exception) {
+            client.auth.clearSession()
+            null
+        }
+    }
 
     suspend fun signIn(email: String, password: String): UserInfo? {
         client.auth.signInWith(Email) {
@@ -32,7 +48,10 @@ class SupabaseAuthService(
     }
 
     suspend fun signInWithGoogle() {
-        client.auth.signInWith(OAuthProvider("google"))
+        client.auth.signInWith(
+            provider = OAuthProvider("google"),
+            redirectUrl = SupabaseClientProvider.AUTH_DEEPLINK_URL,
+        )
     }
 
     suspend fun signOut() {
@@ -42,6 +61,23 @@ class SupabaseAuthService(
     suspend fun upsertProfile(profile: UserProfileDto) {
         client.from(TABLE_PROFILES).upsert(profile)
     }
+
+    suspend fun getProfileByUsername(username: String): UserProfileDto? =
+        client.from(TABLE_PROFILES)
+            .select()
+            .decodeList<UserProfileDto>()
+            .firstOrNull { profile ->
+                profile.username.equals(username, ignoreCase = true)
+            }
+
+    suspend fun getProfileById(id: String): UserProfileDto? =
+        client.from(TABLE_PROFILES)
+            .select {
+                filter {
+                    eq("id", id)
+                }
+            }
+            .decodeSingleOrNull()
 
     private companion object {
         const val TABLE_PROFILES = "profiles"

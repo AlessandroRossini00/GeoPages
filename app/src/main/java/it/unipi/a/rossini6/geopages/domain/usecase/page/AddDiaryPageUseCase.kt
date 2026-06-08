@@ -1,12 +1,12 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.page
 
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 
 import it.unipi.a.rossini6.geopages.core.utils.DateUtils
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 
 class AddDiaryPageUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val diaryPageRepository: DiaryPageRepository,
     private val canWritePageHereUseCase: CanWritePageHereUseCase,
     private val hasUserWrittenTodayUseCase: HasUserWrittenTodayUseCase,
 ) {
@@ -20,7 +20,7 @@ class AddDiaryPageUseCase(
         if (!canWritePageHereUseCase(page.diaryId, userLatitude, userLongitude)) return false
         if (hasUserWrittenTodayUseCase(page.diaryId, page.authorId)) return false
 
-        diaryRepository.addPage(page)
+        diaryPageRepository.addPage(page)
         return true
     }
 }

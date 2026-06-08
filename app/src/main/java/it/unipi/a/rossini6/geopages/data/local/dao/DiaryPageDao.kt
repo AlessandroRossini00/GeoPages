@@ -16,6 +16,12 @@ interface DiaryPageDao {
     @Query("SELECT * FROM diary_pages WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): DiaryPageEntity?
 
+    @Query("SELECT * FROM diary_pages WHERE syncStatus = :syncStatus ORDER BY createdAt ASC")
+    suspend fun getBySyncStatus(syncStatus: String): List<DiaryPageEntity>
+
+    @Query("SELECT COUNT(*) FROM diary_pages WHERE syncStatus != :syncedStatus")
+    fun observePendingSyncCount(syncedStatus: String): Flow<Int>
+
     @Query(
         """
         SELECT EXISTS(
@@ -31,4 +37,7 @@ interface DiaryPageDao {
 
     @Upsert
     suspend fun upsertAll(pages: List<DiaryPageEntity>)
+
+    @Query("UPDATE diary_pages SET syncStatus = :syncStatus WHERE id = :id")
+    suspend fun updateSyncStatus(id: String, syncStatus: String)
 }

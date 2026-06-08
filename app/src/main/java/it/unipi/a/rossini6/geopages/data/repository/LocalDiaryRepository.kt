@@ -4,15 +4,20 @@ import it.unipi.a.rossini6.geopages.data.local.dao.CommentDao
 import it.unipi.a.rossini6.geopages.data.local.dao.DiaryDao
 import it.unipi.a.rossini6.geopages.data.local.dao.DiaryPageDao
 import it.unipi.a.rossini6.geopages.data.local.dao.FavoriteDao
+import it.unipi.a.rossini6.geopages.data.local.SyncStatus
 import it.unipi.a.rossini6.geopages.data.mapper.toDomain
 import it.unipi.a.rossini6.geopages.data.mapper.toEntity
 import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
+import it.unipi.a.rossini6.geopages.domain.repository.CommentRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class LocalDiaryRepository(
@@ -20,22 +25,42 @@ class LocalDiaryRepository(
     private val diaryPageDao: DiaryPageDao,
     private val commentDao: CommentDao,
     private val favoriteDao: FavoriteDao,
-) : DiaryRepository {
+) : DiaryRepository,
+    DiaryPageRepository,
+    CommentRepository,
+    FavoriteRepository {
     override fun getDiaries(): Flow<List<Diary>> =
         diaryDao.observeAll().map { diaries -> diaries.map { it.toDomain() } }
+
+    override fun observePendingSyncCount(): Flow<Int> =
+        combine(
+            diaryDao.observePendingSyncCount(SyncStatus.SYNCED.name),
+            diaryPageDao.observePendingSyncCount(SyncStatus.SYNCED.name),
+            commentDao.observePendingSyncCount(SyncStatus.SYNCED.name),
+            favoriteDao.observePendingSyncCount(SyncStatus.SYNCED.name),
+        ) { diaryCount, pageCount, commentCount, favoriteCount ->
+            diaryCount + pageCount + commentCount + favoriteCount
+        }
 
     override suspend fun refreshDiaries() = Unit
 
     suspend fun upsertDiariesFromRemote(diaries: List<Diary>) {
-        diaryDao.upsertAll(diaries.map { it.toEntity() })
+        diaryDao.upsertAll(diaries.map { it.toEntity(SyncStatus.SYNCED) })
     }
 
     override suspend fun getDiaryById(id: String): Diary? =
         diaryDao.getById(id)?.toDomain()
 
     override suspend fun createDiary(diary: Diary) {
-        diaryDao.insert(diary.toEntity())
+        diaryDao.insert(diary.toEntity(SyncStatus.PENDING_UPLOAD))
     }
+
+    suspend fun markDiarySynced(id: String) {
+        diaryDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
+    }
+
+    suspend fun getPendingDiaries(): List<Diary> =
+        diaryDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
 
     override fun getDiaryPages(diaryId: String): Flow<List<DiaryPage>> =
         diaryPageDao.observeByDiaryId(diaryId).map { pages -> pages.map { it.toDomain() } }
@@ -43,15 +68,22 @@ class LocalDiaryRepository(
     override suspend fun refreshDiaryPages(diaryId: String) = Unit
 
     suspend fun upsertDiaryPagesFromRemote(pages: List<DiaryPage>) {
-        diaryPageDao.upsertAll(pages.map { it.toEntity() })
+        diaryPageDao.upsertAll(pages.map { it.toEntity(SyncStatus.SYNCED) })
     }
 
     override suspend fun getPageById(id: String): DiaryPage? =
         diaryPageDao.getById(id)?.toDomain()
 
     override suspend fun addPage(page: DiaryPage) {
-        diaryPageDao.insert(page.toEntity())
+        diaryPageDao.insert(page.toEntity(SyncStatus.PENDING_UPLOAD))
     }
+
+    suspend fun markPageSynced(id: String) {
+        diaryPageDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
+    }
+
+    suspend fun getPendingPages(): List<DiaryPage> =
+        diaryPageDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
 
     override suspend fun hasUserWrittenOnDate(
         diaryId: String,
@@ -70,27 +102,44 @@ class LocalDiaryRepository(
     override suspend fun refreshPageComments(pageId: String) = Unit
 
     suspend fun upsertCommentsFromRemote(comments: List<Comment>) {
-        commentDao.upsertAll(comments.map { it.toEntity() })
+        commentDao.upsertAll(comments.map { it.toEntity(SyncStatus.SYNCED) })
     }
 
     override suspend fun addComment(comment: Comment) {
-        commentDao.insert(comment.toEntity())
+        commentDao.insert(comment.toEntity(SyncStatus.PENDING_UPLOAD))
     }
+
+    suspend fun markCommentSynced(id: String) {
+        commentDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
+    }
+
+    suspend fun getPendingComments(): List<Comment> =
+        commentDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
 
     override suspend fun toggleFavorite(userId: String, pageId: String): Boolean {
         val existingFavorite = favoriteDao.getByUserAndPage(userId = userId, pageId = pageId)
-        return if (existingFavorite == null) {
-            favoriteDao.insert(
-                Favorite(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    pageId = pageId,
-                    createdAt = System.currentTimeMillis(),
-                ).toEntity(),
+        return if (existingFavorite == null || existingFavorite.isDeleted) {
+            val favorite = Favorite(
+                id = existingFavorite?.id ?: UUID.randomUUID().toString(),
+                userId = userId,
+                pageId = pageId,
+                createdAt = existingFavorite?.createdAt ?: System.currentTimeMillis(),
+            )
+            favoriteDao.upsertAll(
+                listOf(
+                    favorite.toEntity(
+                        syncStatus = SyncStatus.PENDING_UPLOAD,
+                        isDeleted = false,
+                    ),
+                ),
             )
             true
         } else {
-            favoriteDao.deleteByUserAndPage(userId = userId, pageId = pageId)
+            favoriteDao.markDeletedByUserAndPage(
+                userId = userId,
+                pageId = pageId,
+                syncStatus = SyncStatus.PENDING_DELETE.name,
+            )
             false
         }
     }
@@ -104,6 +153,20 @@ class LocalDiaryRepository(
         favoriteDao.observeByUser(userId).map { favorites -> favorites.map { it.toDomain() } }
 
     suspend fun upsertFavoritesFromRemote(favorites: List<Favorite>) {
-        favoriteDao.upsertAll(favorites.map { it.toEntity() })
+        favoriteDao.upsertAll(favorites.map { it.toEntity(SyncStatus.SYNCED) })
     }
+
+    suspend fun markFavoriteSynced(id: String) {
+        favoriteDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
+    }
+
+    suspend fun hardDeleteFavorite(userId: String, pageId: String) {
+        favoriteDao.hardDeleteByUserAndPage(userId = userId, pageId = pageId)
+    }
+
+    suspend fun getPendingFavoriteUploads(): List<Favorite> =
+        favoriteDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
+
+    suspend fun getPendingFavoriteDeletes(): List<Favorite> =
+        favoriteDao.getBySyncStatus(SyncStatus.PENDING_DELETE.name).map { it.toDomain() }
 }

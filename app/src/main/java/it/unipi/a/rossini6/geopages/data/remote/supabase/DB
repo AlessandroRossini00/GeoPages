@@ -1,6 +1,8 @@
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  username text not null,
+  username text not null unique,
+  full_name text,
+  birth_date text,
   avatar_uri text,
   created_at bigint not null
 );
@@ -56,3 +58,8 @@ create index comments_created_at_idx on public.comments(created_at asc);
 
 create index favorites_user_id_idx on public.favorites(user_id);
 create index favorites_page_id_idx on public.favorites(page_id);
+
+// STORAGE
+insert into storage.buckets (id, name, public)
+values ('avatars', 'avatars', true)
+on conflict (id) do nothing;

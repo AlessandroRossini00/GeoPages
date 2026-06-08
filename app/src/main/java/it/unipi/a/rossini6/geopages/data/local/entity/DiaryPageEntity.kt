@@ -19,4 +19,5 @@ data class DiaryPageEntity(
     val imageUri: String?,
     val audioUri: String?,
     val createdAt: Long,
+    val syncStatus: String,
 )

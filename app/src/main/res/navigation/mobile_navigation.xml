@@ -3,13 +3,37 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/mobile_navigation"
-    app:startDestination="@+id/navigation_auth">
+    app:startDestination="@+id/navigation_auth_gate">
+
+    <fragment
+        android:id="@+id/navigation_auth_gate"
+        android:name="it.unipi.a.rossini6.geopages.ui.auth.AuthGateFragment"
+        android:label="@string/title_auth"
+        tools:layout="@layout/fragment_auth_gate" />
 
     <fragment
         android:id="@+id/navigation_auth"
-        android:name="it.unipi.a.rossini6.geopages.ui.auth.AuthFragment"
+        android:name="it.unipi.a.rossini6.geopages.ui.auth.LoginFragment"
         android:label="@string/title_auth"
-        tools:layout="@layout/fragment_auth" />
+        tools:layout="@layout/fragment_login" />
+
+    <fragment
+        android:id="@+id/navigation_register"
+        android:name="it.unipi.a.rossini6.geopages.ui.auth.RegisterFragment"
+        android:label="@string/title_register"
+        tools:layout="@layout/fragment_register" />
+
+    <fragment
+        android:id="@+id/navigation_complete_profile"
+        android:name="it.unipi.a.rossini6.geopages.ui.auth.CompleteProfileFragment"
+        android:label="@string/title_complete_profile"
+        tools:layout="@layout/fragment_complete_profile" />
+
+    <fragment
+        android:id="@+id/navigation_camera_capture"
+        android:name="it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment"
+        android:label="@string/title_camera_capture"
+        tools:layout="@layout/fragment_camera_capture" />
 
     <fragment
         android:id="@+id/navigation_map"

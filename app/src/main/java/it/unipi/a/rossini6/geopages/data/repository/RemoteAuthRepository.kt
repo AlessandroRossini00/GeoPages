@@ -1,41 +1,32 @@
 package it.unipi.a.rossini6.geopages.data.repository
 
-import it.unipi.a.rossini6.geopages.data.mapper.toDto
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseAuthService
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
 import it.unipi.a.rossini6.geopages.domain.repository.AuthRepository
+import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
 
 class RemoteAuthRepository(
     private val authService: SupabaseAuthService,
-    private val localAuthRepository: LocalAuthRepository,
+    private val profileRepository: ProfileRepository,
 ) : AuthRepository {
     override val isRemoteAuthAvailable: Boolean = true
 
     override suspend fun hasRemoteSession(): Boolean =
-        authService.currentUser() != null
+        authService.validatedCurrentUser() != null
 
-    override suspend fun getCurrentUser(): UserProfile? {
-        val remoteUser = authService.currentUser() ?: return localAuthRepository.getCurrentUser()
-        return remoteUser.toUserProfile().also { profile ->
-            saveProfile(profile)
+    override suspend fun signIn(email: String, password: String) {
+        val remoteUser = authService.signIn(email = email, password = password)
+            ?: throw IllegalStateException("Credenziali non valide.")
+        remoteUser.toUserProfile().also { profile ->
+            profileRepository.saveProfile(profile)
         }
     }
 
-    override suspend fun createLocalUser(userProfile: UserProfile) {
-        saveProfile(userProfile)
-    }
-
-    override suspend fun signIn(email: String, password: String): UserProfile? {
-        val remoteUser = authService.signIn(email = email, password = password) ?: return null
-        return remoteUser.toUserProfile().also { profile ->
-            saveProfile(profile)
-        }
-    }
-
-    override suspend fun signUp(email: String, password: String, username: String): UserProfile? {
-        val remoteUser = authService.signUp(email = email, password = password) ?: return null
-        return remoteUser.toUserProfile(usernameOverride = username).also { profile ->
-            saveProfile(profile)
+    override suspend fun signUp(email: String, password: String, username: String) {
+        val remoteUser = authService.signUp(email = email, password = password)
+            ?: throw IllegalStateException("Registrazione avviata. Controlla la tua email se la conferma e attiva.")
+        remoteUser.toUserProfile(usernameOverride = username).also { profile ->
+            profileRepository.saveProfile(profile)
         }
     }
 
@@ -47,11 +38,6 @@ class RemoteAuthRepository(
         authService.signOut()
     }
 
-    private suspend fun saveProfile(profile: UserProfile) {
-        localAuthRepository.createLocalUser(profile)
-        authService.upsertProfile(profile.toDto())
-    }
-
     private fun io.github.jan.supabase.auth.user.UserInfo.toUserProfile(
         usernameOverride: String? = null,
     ): UserProfile =
@@ -61,6 +47,8 @@ class RemoteAuthRepository(
                 ?.takeIf { it.isNotBlank() }
                 ?: email
                 ?: "Utente",
+            fullName = null,
+            birthDate = null,
             avatarUri = null,
             createdAt = System.currentTimeMillis(),
         )

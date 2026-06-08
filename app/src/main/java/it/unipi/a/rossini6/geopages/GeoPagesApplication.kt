@@ -10,5 +10,6 @@ class GeoPagesApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        appModule.schedulePeriodicSync()
     }
 }

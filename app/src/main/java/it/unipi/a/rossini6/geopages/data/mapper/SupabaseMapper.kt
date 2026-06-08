@@ -15,6 +15,8 @@ fun UserProfileDto.toDomain(): UserProfile =
     UserProfile(
         id = id,
         username = username,
+        fullName = fullName,
+        birthDate = birthDate,
         avatarUri = avatarUri,
         createdAt = createdAt,
     )
@@ -23,6 +25,8 @@ fun UserProfile.toDto(): UserProfileDto =
     UserProfileDto(
         id = id,
         username = username,
+        fullName = fullName,
+        birthDate = birthDate,
         avatarUri = avatarUri,
         createdAt = createdAt,
     )

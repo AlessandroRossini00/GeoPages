@@ -1,11 +1,11 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.page
 
-import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 
 class RefreshDiaryPagesUseCase(
-    private val diaryRepository: DiaryRepository,
+    private val diaryPageRepository: DiaryPageRepository,
 ) {
     suspend operator fun invoke(diaryId: String) {
-        diaryRepository.refreshDiaryPages(diaryId)
+        diaryPageRepository.refreshDiaryPages(diaryId)
     }
 }

@@ -1,6 +1,7 @@
 package it.unipi.a.rossini6.geopages.data.mapper
 
 import it.unipi.a.rossini6.geopages.data.local.entity.DiaryEntity
+import it.unipi.a.rossini6.geopages.data.local.SyncStatus
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 
 fun DiaryEntity.toDomain(): Diary =
@@ -14,7 +15,7 @@ fun DiaryEntity.toDomain(): Diary =
         createdAt = createdAt,
     )
 
-fun Diary.toEntity(): DiaryEntity =
+fun Diary.toEntity(syncStatus: SyncStatus = SyncStatus.PENDING_UPLOAD): DiaryEntity =
     DiaryEntity(
         id = id,
         createdBy = createdBy,
@@ -23,4 +24,5 @@ fun Diary.toEntity(): DiaryEntity =
         longitude = longitude,
         address = address,
         createdAt = createdAt,
+        syncStatus = syncStatus.name,
     )

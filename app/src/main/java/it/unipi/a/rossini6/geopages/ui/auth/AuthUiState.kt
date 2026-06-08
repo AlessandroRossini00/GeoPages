@@ -5,8 +5,10 @@ data class AuthUiState(
     val isRemoteAuthAvailable: Boolean = false,
     val email: String = "",
     val password: String = "",
+    val confirmPassword: String = "",
     val username: String = "",
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isAuthenticated: Boolean = false,
+    val requiresProfileCompletion: Boolean = false,
 )

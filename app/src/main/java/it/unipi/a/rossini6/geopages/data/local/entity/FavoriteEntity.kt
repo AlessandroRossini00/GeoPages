@@ -15,4 +15,6 @@ data class FavoriteEntity(
     val userId: String,
     val pageId: String,
     val createdAt: Long,
+    val isDeleted: Boolean,
+    val syncStatus: String,
 )

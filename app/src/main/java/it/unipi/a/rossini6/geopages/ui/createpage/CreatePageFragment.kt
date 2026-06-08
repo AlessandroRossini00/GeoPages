@@ -1,7 +1,6 @@
 package it.unipi.a.rossini6.geopages.ui.createpage
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
@@ -21,9 +20,9 @@ import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
-import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreatePageBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 import java.io.File
 
 class CreatePageFragment : Fragment() {
@@ -31,7 +30,6 @@ class CreatePageFragment : Fragment() {
     private var _binding: FragmentCreatePageBinding? = null
     private val binding get() = _binding!!
     private var hasRequestedLocation = false
-    private var pendingPageImage: ImageManager.LocalImage? = null
     private var pendingPageAudio: AudioRecorder.LocalAudio? = null
     private var currentPageImageFile: File? = null
     private var currentPageAudioFile: File? = null
@@ -63,21 +61,6 @@ class CreatePageFragment : Fragment() {
         } else {
             viewModel.onLocationPermissionDenied()
         }
-    }
-
-    private val takePictureLauncher = registerForActivityResult(
-        ActivityResultContracts.TakePicture(),
-    ) { didTakePicture ->
-        val pageImage = pendingPageImage
-        if (didTakePicture && pageImage != null) {
-            currentPageImageFile?.delete()
-            currentPageImageFile = pageImage.file
-            viewModel.onImageCaptured(pageImage.uri.toString())
-        } else {
-            ImageManager.deleteImageIfEmpty(pageImage?.file)
-            showToast(getString(R.string.create_page_camera_cancelled))
-        }
-        pendingPageImage = null
     }
 
     private val cameraPermissionLauncher = registerForActivityResult(
@@ -127,6 +110,7 @@ class CreatePageFragment : Fragment() {
         binding.createPagePlayAudioButton.setOnClickListener {
             playRecordedAudio()
         }
+        observeCameraResult()
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
@@ -141,6 +125,28 @@ class CreatePageFragment : Fragment() {
                 findNavController().popBackStack()
             }
         }
+    }
+
+    private fun observeCameraResult() {
+        /*
+         * La pagina riceve da CameraCaptureFragment sia l'URI da salvare nel
+         * ViewModel sia il path del file. Il path ci serve solo localmente per
+         * eliminare una foto precedente se l'utente decide di scattarne un'altra.
+         */
+        val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle ?: return
+        savedStateHandle
+            .getLiveData<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+            .observe(viewLifecycleOwner) { imageUri ->
+                val filePath = savedStateHandle
+                    .get<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
+
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
+
+                currentPageImageFile?.delete()
+                currentPageImageFile = filePath?.let(::File)
+                viewModel.onImageCaptured(imageUri)
+            }
     }
 
     override fun onDestroyView() {
@@ -247,16 +253,19 @@ class CreatePageFragment : Fragment() {
     }
 
     private fun launchCameraForPageImage() {
-        val pageImage = ImageManager.createPageImage(requireContext())
-        pendingPageImage = pageImage
-
-        try {
-            takePictureLauncher.launch(pageImage.uri)
-        } catch (_: ActivityNotFoundException) {
-            ImageManager.deleteImageIfEmpty(pageImage.file)
-            pendingPageImage = null
-            showToast(getString(R.string.create_page_camera_unavailable))
-        }
+        /*
+         * Per le immagini delle pagine usiamo lo stesso Fragment CameraX, ma con
+         * un tipo diverso. Cosi tutta la logica camera rimane in un solo file.
+         */
+        findNavController().navigate(
+            R.id.navigation_camera_capture,
+            Bundle().apply {
+                putString(
+                    CameraCaptureFragment.ARG_IMAGE_TYPE,
+                    CameraCaptureFragment.IMAGE_TYPE_PAGE,
+                )
+            },
+        )
     }
 
     private fun toggleAudioRecording() {

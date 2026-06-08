@@ -8,22 +8,26 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.navOptions
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import it.unipi.a.rossini6.geopages.databinding.ActivityMainBinding
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), GlobalLoadingHost {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var appBarConfiguration: AppBarConfiguration
+    private var pendingLoadingMessage: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyPendingGlobalLoading()
 
         val navController = findNavController(R.id.nav_host_fragment_activity_main)
         appBarConfiguration = AppBarConfiguration(
@@ -62,7 +66,11 @@ class MainActivity : AppCompatActivity() {
 
                 R.id.navigation_create_diary,
                 R.id.navigation_create_page,
+                R.id.navigation_auth_gate,
                 R.id.navigation_auth,
+                R.id.navigation_register,
+                R.id.navigation_complete_profile,
+                R.id.navigation_camera_capture,
                 R.id.navigation_page_detail -> hideMainNavigation()
             }
         }
@@ -98,6 +106,31 @@ class MainActivity : AppCompatActivity() {
             .findFragmentById(R.id.nav_host_fragment_activity_main) as NavHostFragment
         val navController = navHostFragment.navController
         return navController.navigateUp(appBarConfiguration) || super.onSupportNavigateUp()
+    }
+
+    override fun showGlobalLoading(message: String) {
+        pendingLoadingMessage = message
+        if (!::binding.isInitialized) return
+
+        binding.globalLoadingText.text = message
+        binding.globalLoadingOverlay.visibility = View.VISIBLE
+    }
+
+    override fun hideGlobalLoading() {
+        pendingLoadingMessage = null
+        if (!::binding.isInitialized) return
+
+        binding.globalLoadingOverlay.visibility = View.GONE
+    }
+
+    private fun applyPendingGlobalLoading() {
+        val message = pendingLoadingMessage
+        if (message == null) {
+            binding.globalLoadingOverlay.visibility = View.GONE
+        } else {
+            binding.globalLoadingText.text = message
+            binding.globalLoadingOverlay.visibility = View.VISIBLE
+        }
     }
 
     private fun showMainNavigation(iconResId: Int, contentDescription: String) {
@@ -138,14 +171,25 @@ class MainActivity : AppCompatActivity() {
         appModule.handleAuthDeeplink(
             intent = intent,
             onSessionSuccess = {
-                findNavController(R.id.nav_host_fragment_activity_main).navigate(R.id.navigation_map)
+                runOnUiThread {
+                    findNavController(R.id.nav_host_fragment_activity_main).navigate(
+                        R.id.navigation_auth_gate,
+                        null,
+                        navOptions {
+                            popUpTo(R.id.mobile_navigation)
+                            launchSingleTop = true
+                        },
+                    )
+                }
             },
             onError = { error ->
-                Toast.makeText(
-                    this,
-                    error.message ?: "Errore durante il callback di autenticazione.",
-                    Toast.LENGTH_SHORT,
-                ).show()
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        error.message ?: "Errore durante il callback di autenticazione.",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
             },
         )
     }

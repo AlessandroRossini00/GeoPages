@@ -38,6 +38,7 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
 import it.unipi.a.rossini6.geopages.databinding.FragmentMapsBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
@@ -47,6 +48,10 @@ class MapFragment : Fragment() {
     private val binding get() = _binding!!
     private lateinit var locationService: LocationService
     private var googleMap: GoogleMap? = null
+    private var isMapReady = false
+    private var hasResolvedInitialCamera = false
+    private var areMapTilesLoaded = false
+    private var didRequestStartupSync = false
     private var latestState: MapUiState = MapUiState()
     private var latestUserLocation: UserLocation? = null
     private val markerIconCache = mutableMapOf<String, BitmapDescriptor>()
@@ -62,14 +67,19 @@ class MapFragment : Fragment() {
             return geoPagesApplication.appModule
         }
 
+    private val loadingHost: GlobalLoadingHost?
+        get() = activity as? GlobalLoadingHost
+
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { permissions ->
         val isGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (isGranted) {
+            loadLastKnownLocation()
             loadCurrentLocation()
         } else {
+            resolveInitialCameraWithoutLocation()
             showToast("Permesso posizione non concesso: mostro le coordinate dei diari.")
         }
     }
@@ -86,18 +96,21 @@ class MapFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         locationService = appModule.locationService
+        updateMapLoading(isLoadingData = true)
 
         val mapFragment = childFragmentManager.findFragmentById(
             R.id.google_map_container,
         ) as SupportMapFragment
         mapFragment.getMapAsync { map ->
             googleMap = map
+            isMapReady = true
             configureMap(map)
             renderMap(latestState)
             latestUserLocation?.let {
-                moveCameraToUser(it)
+                moveCameraToUser(it, animate = false)
                 renderMap(latestState)
-            }
+            } ?: waitForMapTilesIfCameraReady()
+            updateMapLoading(isLoadingData = latestState.isLoading)
         }
 
         requestCurrentLocation()
@@ -105,14 +118,21 @@ class MapFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             latestState = state
             renderMap(state)
-            binding.mapProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+            updateMapLoading(isLoadingData = state.isLoading)
             binding.mapEmptyText.visibility =
-                if (!state.isLoading && state.markers.isEmpty()) View.VISIBLE else View.GONE
+                if (isMapReady && !state.isLoading && state.markers.isEmpty()) View.VISIBLE else View.GONE
+            binding.mapSyncStatus.visibility = if (state.pendingSyncCount > 0) View.VISIBLE else View.GONE
+            binding.mapSyncStatus.text = resources.getQuantityString(
+                R.plurals.map_pending_sync_count,
+                state.pendingSyncCount,
+                state.pendingSyncCount,
+            )
             state.errorMessage?.let { showToast(it) }
         }
     }
 
     override fun onDestroyView() {
+        loadingHost?.hideGlobalLoading()
         googleMap = null
         _binding = null
         super.onDestroyView()
@@ -141,6 +161,7 @@ class MapFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasFineLocation || hasCoarseLocation) {
+            loadLastKnownLocation()
             loadCurrentLocation()
         } else {
             locationPermissionLauncher.launch(
@@ -152,21 +173,46 @@ class MapFragment : Fragment() {
         }
     }
 
+    private fun loadLastKnownLocation() {
+        when (val result = locationService.getLastKnownLocation()) {
+            is LocationResult.Success -> showUserLocation(result.location, animateCamera = false)
+            LocationResult.PermissionMissing,
+            LocationResult.ProviderDisabled,
+            LocationResult.Unavailable -> Unit
+        }
+    }
+
     private fun loadCurrentLocation() {
         viewLifecycleOwner.lifecycleScope.launch {
             when (val result = locationService.getCurrentLocation()) {
                 is LocationResult.Success -> {
-                    latestUserLocation = result.location
-                    viewModel.setUserLocation(result.location)
-                    enableMyLocation()
-                    renderMap(latestState)
-                    moveCameraToUser(result.location)
+                    showUserLocation(
+                        location = result.location,
+                        animateCamera = hasResolvedInitialCamera && areMapTilesLoaded,
+                    )
                 }
-                LocationResult.PermissionMissing -> showToast("Permesso posizione non disponibile.")
-                LocationResult.ProviderDisabled -> showToast("Posizione disattivata: mostro le coordinate dei diari.")
-                LocationResult.Unavailable -> showToast("Posizione non disponibile: mostro le coordinate dei diari.")
+                LocationResult.PermissionMissing -> {
+                    resolveInitialCameraWithoutLocation()
+                    showToast("Permesso posizione non disponibile.")
+                }
+                LocationResult.ProviderDisabled -> {
+                    resolveInitialCameraWithoutLocation()
+                    showToast("Posizione disattivata: mostro le coordinate dei diari.")
+                }
+                LocationResult.Unavailable -> {
+                    resolveInitialCameraWithoutLocation()
+                    showToast("Posizione non disponibile: mostro le coordinate dei diari.")
+                }
             }
         }
+    }
+
+    private fun showUserLocation(location: UserLocation, animateCamera: Boolean) {
+        latestUserLocation = location
+        viewModel.setUserLocation(location)
+        enableMyLocation()
+        renderMap(latestState)
+        moveCameraToUser(location, animate = animateCamera)
     }
 
     private fun configureMap(map: GoogleMap) {
@@ -293,13 +339,55 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun moveCameraToUser(location: UserLocation) {
-        googleMap?.animateCamera(
-            CameraUpdateFactory.newLatLngZoom(
-                LatLng(location.latitude, location.longitude),
-                USER_LOCATION_ZOOM,
-            ),
+    private fun moveCameraToUser(location: UserLocation, animate: Boolean = hasResolvedInitialCamera) {
+        val map = googleMap ?: return
+        val cameraUpdate = CameraUpdateFactory.newLatLngZoom(
+            LatLng(location.latitude, location.longitude),
+            USER_LOCATION_ZOOM,
         )
+
+        if (animate) {
+            map.animateCamera(cameraUpdate)
+        } else {
+            areMapTilesLoaded = false
+            map.moveCamera(cameraUpdate)
+            hasResolvedInitialCamera = true
+            waitForMapTilesIfCameraReady()
+        }
+    }
+
+    private fun resolveInitialCameraWithoutLocation() {
+        hasResolvedInitialCamera = true
+        waitForMapTilesIfCameraReady()
+        updateMapLoading(isLoadingData = latestState.isLoading)
+    }
+
+    private fun waitForMapTilesIfCameraReady() {
+        val map = googleMap ?: return
+        if (!hasResolvedInitialCamera) return
+
+        updateMapLoading(isLoadingData = latestState.isLoading)
+        map.setOnMapLoadedCallback {
+            areMapTilesLoaded = true
+            updateMapLoading(isLoadingData = latestState.isLoading)
+            requestStartupSyncAfterMapReady()
+        }
+    }
+
+    private fun updateMapLoading(isLoadingData: Boolean) {
+        val host = loadingHost ?: return
+        if (!isMapReady || !hasResolvedInitialCamera || !areMapTilesLoaded || isLoadingData) {
+            val message = context?.getString(R.string.map_loading) ?: return
+            host.showGlobalLoading(message)
+        } else {
+            host.hideGlobalLoading()
+        }
+    }
+
+    private fun requestStartupSyncAfterMapReady() {
+        if (didRequestStartupSync) return
+        didRequestStartupSync = true
+        appModule.enqueueOneTimeSync()
     }
 
     private fun showToast(message: String) {

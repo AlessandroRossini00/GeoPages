@@ -7,19 +7,45 @@
     <string name="title_create_page">Nuova pagina</string>
     <string name="title_page_detail">Pagina</string>
     <string name="title_auth">Accesso</string>
+    <string name="title_register">Registrazione</string>
+    <string name="title_complete_profile">Completa profilo</string>
+    <string name="title_camera_capture">Fotocamera</string>
+    <string name="camera_title">Scatta una foto</string>
+    <string name="camera_close">Chiudi fotocamera</string>
+    <string name="camera_take_photo">Scatta foto</string>
+    <string name="camera_permission_missing">Permesso fotocamera necessario.</string>
+    <string name="camera_unavailable">Fotocamera non disponibile.</string>
+    <string name="camera_capture_failed">Non e stato possibile salvare la foto.</string>
     <string name="auth_title">Accedi a GeoPages</string>
+    <string name="auth_login_title">Accedi a GeoPages</string>
+    <string name="auth_register_title">Crea account</string>
     <string name="auth_supabase_configured">Supabase configurato: puoi accedere o registrarti.</string>
     <string name="auth_supabase_missing">Supabase non configurato: puoi continuare offline per sviluppare.</string>
     <string name="auth_email_hint">Email</string>
     <string name="auth_password_hint">Password</string>
+    <string name="auth_confirm_password_hint">Conferma password</string>
     <string name="auth_username_hint">Username per la registrazione</string>
     <string name="auth_login">Accedi</string>
     <string name="auth_register">Registrati</string>
+    <string name="auth_go_to_register">Crea un account</string>
+    <string name="auth_back_to_login">Hai gia un account? Accedi</string>
     <string name="auth_google">Accedi con Google</string>
     <string name="auth_continue_offline">Continua offline</string>
+    <string name="global_loading">Caricamento...</string>
+    <string name="complete_profile_title">Completa il profilo</string>
+    <string name="complete_profile_avatar">Foto profilo</string>
+    <string name="complete_profile_take_photo">Scatta foto</string>
+    <string name="complete_profile_username_hint">Username</string>
+    <string name="complete_profile_full_name_hint">Nome</string>
+    <string name="complete_profile_birth_date_hint">Data di nascita</string>
+    <string name="complete_profile_save">Salva profilo</string>
+    <string name="complete_profile_camera_permission_denied">Permesso fotocamera necessario per scattare la foto profilo.</string>
+    <string name="complete_profile_camera_unavailable">Nessuna app fotocamera disponibile.</string>
+    <string name="complete_profile_camera_cancelled">Scatto annullato.</string>
     <string name="fab_create_diary">Crea diario qui</string>
     <string name="fab_create_page">Crea pagina</string>
     <string name="map_placeholder">La mappa reale non è ancora implementata. Per ora qui trovi una lista temporanea dei diari locali.</string>
+    <string name="map_loading">Caricamento mappa...</string>
     <string name="map_empty_diaries">Nessun diario locale disponibile.</string>
     <string name="map_user_location_marker">La tua posizione</string>
     <string name="favorites_empty_pages">Nessuna pagina preferita.</string>
@@ -73,5 +99,9 @@
     <plurals name="page_detail_comments_count">
         <item quantity="one">%1$d commento</item>
         <item quantity="other">%1$d commenti</item>
+    </plurals>
+    <plurals name="map_pending_sync_count">
+        <item quantity="one">%1$d elemento da sincronizzare</item>
+        <item quantity="other">%1$d elementi da sincronizzare</item>
     </plurals>
 </resources>

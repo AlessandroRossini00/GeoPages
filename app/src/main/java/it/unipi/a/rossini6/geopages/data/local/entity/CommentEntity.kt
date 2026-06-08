@@ -16,4 +16,5 @@ data class CommentEntity(
     val authorId: String,
     val text: String,
     val createdAt: Long,
+    val syncStatus: String,
 )

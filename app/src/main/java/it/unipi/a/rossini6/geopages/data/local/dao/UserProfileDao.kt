@@ -11,6 +11,12 @@ interface UserProfileDao {
     @Query("SELECT * FROM user_profiles LIMIT 1")
     suspend fun getCurrentUser(): UserProfileEntity?
 
+    @Query("SELECT * FROM user_profiles WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): UserProfileEntity?
+
+    @Query("SELECT * FROM user_profiles WHERE lower(username) = lower(:username) LIMIT 1")
+    suspend fun getByUsername(username: String): UserProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(userProfile: UserProfileEntity)
 }

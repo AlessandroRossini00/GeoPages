@@ -4,16 +4,26 @@ import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
+import it.unipi.a.rossini6.geopages.domain.repository.CommentRepository
+import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class OfflineFirstDiaryRepository(
     private val localRepository: LocalDiaryRepository,
     private val remoteRepository: RemoteDiaryRepository,
-) : DiaryRepository {
+    private val requestSync: () -> Unit = {},
+) : DiaryRepository,
+    DiaryPageRepository,
+    CommentRepository,
+    FavoriteRepository {
     override fun getDiaries(): Flow<List<Diary>> =
         localRepository.getDiaries()
+
+    override fun observePendingSyncCount(): Flow<Int> =
+        localRepository.observePendingSyncCount()
 
     override suspend fun refreshDiaries() {
         runCatching {
@@ -38,6 +48,10 @@ class OfflineFirstDiaryRepository(
         localRepository.createDiary(diary)
         runCatching {
             remoteRepository.upsertDiary(diary)
+        }.onSuccess {
+            localRepository.markDiarySynced(diary.id)
+        }.onFailure {
+            requestSync()
         }
     }
 
@@ -67,6 +81,10 @@ class OfflineFirstDiaryRepository(
         localRepository.addPage(page)
         runCatching {
             remoteRepository.upsertPage(page)
+        }.onSuccess {
+            localRepository.markPageSynced(page.id)
+        }.onFailure {
+            requestSync()
         }
     }
 
@@ -96,6 +114,10 @@ class OfflineFirstDiaryRepository(
         localRepository.addComment(comment)
         runCatching {
             remoteRepository.upsertComment(comment)
+        }.onSuccess {
+            localRepository.markCommentSynced(comment.id)
+        }.onFailure {
+            requestSync()
         }
     }
 
@@ -112,10 +134,14 @@ class OfflineFirstDiaryRepository(
                     .firstOrNull { favorite -> favorite.pageId == pageId }
                 if (favorite != null) {
                     remoteRepository.upsertFavorite(favorite)
+                    localRepository.markFavoriteSynced(favorite.id)
                 }
             } else if (wasFavoriteBefore) {
                 remoteRepository.deleteFavorite(userId = userId, pageId = pageId)
+                localRepository.hardDeleteFavorite(userId = userId, pageId = pageId)
             }
+        }.onFailure {
+            requestSync()
         }
 
         return isFavoriteNow

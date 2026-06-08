@@ -7,6 +7,8 @@ fun UserProfileEntity.toDomain(): UserProfile =
     UserProfile(
         id = id,
         username = username,
+        fullName = fullName,
+        birthDate = birthDate,
         avatarUri = avatarUri,
         createdAt = createdAt,
     )
@@ -15,6 +17,8 @@ fun UserProfile.toEntity(): UserProfileEntity =
     UserProfileEntity(
         id = id,
         username = username,
+        fullName = fullName,
+        birthDate = birthDate,
         avatarUri = avatarUri,
         createdAt = createdAt,
     )

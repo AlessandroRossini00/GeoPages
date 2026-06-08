@@ -7,6 +7,9 @@
         name="page_images"
         path="Pictures/page_images/" />
     <external-files-path
+        name="avatars"
+        path="Pictures/avatars/" />
+    <external-files-path
         name="page_audio"
         path="Music/page_audio/" />
 </paths>

@@ -34,6 +34,7 @@ class AudioRecorder(
         return LocalAudio(uri = uri, file = file)
     }
 
+    //TODO : sostituire MediaRecorder con recorder
     fun start(audio: LocalAudio) {
         stopAndDiscard()
         outputFile = audio.file
@@ -71,6 +72,7 @@ class AudioRecorder(
         outputFile = null
     }
 
+    //TODO : Cambiare impostazione di questa funzione
     private fun createMediaRecorder(): MediaRecorder =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(context)

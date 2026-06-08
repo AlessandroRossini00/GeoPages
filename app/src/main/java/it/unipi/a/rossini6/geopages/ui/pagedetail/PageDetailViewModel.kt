@@ -172,6 +172,8 @@ class PageDetailViewModel(
         val newUser = UserProfile(
             id = IdGenerator.generateId(),
             username = "Utente locale",
+            fullName = null,
+            birthDate = null,
             avatarUri = null,
             createdAt = System.currentTimeMillis(),
         )
