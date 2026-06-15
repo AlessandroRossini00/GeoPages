@@ -32,6 +32,7 @@ class AppModule(
 
     private val useCaseProvider: UseCaseProvider by lazy {
         UseCaseProvider(
+            networkMonitor = serviceProvider.networkMonitor,
             authRepository = repositoryProvider.authRepository,
             profileRepository = repositoryProvider.profileRepository,
             diaryRepository = repositoryProvider.diaryRepository,
@@ -73,6 +74,9 @@ class AppModule(
 
     val locationService
         get() = serviceProvider.locationService
+
+    val networkMonitor
+        get() = serviceProvider.networkMonitor
 
     val audioRecorder
         get() = serviceProvider.audioRecorder
@@ -169,6 +173,9 @@ class AppModule(
 
     val toggleFavoriteUseCase
         get() = useCaseProvider.toggleFavoriteUseCase
+
+    val observeSyncStatusUseCase
+        get() = useCaseProvider.observeSyncStatusUseCase
 
     fun handleAuthDeeplink(
         intent: Intent,

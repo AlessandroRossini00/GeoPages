@@ -77,6 +77,7 @@ class FavoritesFragment : Fragment() {
                 getUserProfileById = appModule.getUserProfileByIdUseCase,
                 getFavoritePages = appModule.getFavoritePagesUseCase,
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
+                observeSyncStatus = appModule.observeSyncStatusUseCase,
             ) as T
         }
     }

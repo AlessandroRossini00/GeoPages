@@ -1,5 +1,6 @@
 package it.unipi.a.rossini6.geopages.di
 
+import it.unipi.a.rossini6.geopages.core.network.NetworkMonitor
 import it.unipi.a.rossini6.geopages.domain.repository.AuthRepository
 import it.unipi.a.rossini6.geopages.domain.repository.CommentRepository
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
@@ -36,8 +37,10 @@ import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
 
 class UseCaseProvider(
+    private val networkMonitor: NetworkMonitor,
     private val authRepository: AuthRepository,
     private val profileRepository: ProfileRepository,
     private val diaryRepository: DiaryRepository,
@@ -176,5 +179,12 @@ class UseCaseProvider(
 
     val toggleFavoriteUseCase: ToggleFavoriteUseCase by lazy {
         ToggleFavoriteUseCase(favoriteRepository)
+    }
+
+    val observeSyncStatusUseCase: ObserveSyncStatusUseCase by lazy {
+        ObserveSyncStatusUseCase(
+            diaryRepository = diaryRepository,
+            networkMonitor = networkMonitor,
+        )
     }
 }

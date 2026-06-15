@@ -206,6 +206,7 @@ class DiaryDetailFragment : Fragment() {
                 refreshPageComments = appModule.refreshPageCommentsUseCase,
                 getFavoritePages = appModule.getFavoritePagesUseCase,
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
+                observeSyncStatus = appModule.observeSyncStatusUseCase,
             ) as T
         }
     }

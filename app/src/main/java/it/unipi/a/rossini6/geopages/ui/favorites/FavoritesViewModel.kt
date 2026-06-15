@@ -10,9 +10,13 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
+import it.unipi.a.rossini6.geopages.ui.common.toUiModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class FavoritesViewModel(
@@ -20,8 +24,9 @@ class FavoritesViewModel(
     private val getUserProfileById: GetUserProfileByIdUseCase,
     private val getFavoritePages: GetFavoritePagesUseCase,
     private val refreshFavoritePages: RefreshFavoritePagesUseCase,
+    private val observeSyncStatus: ObserveSyncStatusUseCase,
 ) : ViewModel() {
-    private var isRefreshing = false
+    private val isRefreshing = MutableStateFlow(false)
 
     val uiState: LiveData<FavoritesUiState> = observeFavoritePages().asLiveData()
 
@@ -30,14 +35,14 @@ class FavoritesViewModel(
     }
 
     fun refreshFavorites() {
-        if (isRefreshing) return
+        if (isRefreshing.value) return
         viewModelScope.launch {
             val user = getCurrentUser() ?: return@launch
-            isRefreshing = true
+            isRefreshing.value = true
             runCatching {
                 refreshFavoritePages(user.id)
             }.also {
-                isRefreshing = false
+                isRefreshing.value = false
             }
         }
     }
@@ -50,15 +55,21 @@ class FavoritesViewModel(
             return@flow
         }
 
-        getFavoritePages(user.id)
+        combine(
+            getFavoritePages(user.id),
+            observeSyncStatus(isRefreshing),
+        ) { pages, syncStatus ->
+            pages to syncStatus.toUiModel()
+        }
             .catch { error ->
                 emit(FavoritesUiState(errorMessage = error.message))
             }
-            .collect { pages ->
+            .collect { (pages, syncStatus) ->
                 emit(
                     FavoritesUiState(
                         isLoading = false,
                         pages = pages.toUiModels(),
+                        syncStatus = syncStatus,
                     ),
                 )
             }

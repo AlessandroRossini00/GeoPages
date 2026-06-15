@@ -18,10 +18,14 @@ import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseC
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.ToggleFavoriteUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
 import it.unipi.a.rossini6.geopages.ui.common.UiEvent
+import it.unipi.a.rossini6.geopages.ui.common.SyncStatusUiModel
+import it.unipi.a.rossini6.geopages.ui.common.toUiModel
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
@@ -38,11 +42,13 @@ class PageDetailViewModel(
     private val getFavoritePages: GetFavoritePagesUseCase,
     private val refreshFavoritePages: RefreshFavoritePagesUseCase,
     private val toggleFavorite: ToggleFavoriteUseCase,
+    private val observeSyncStatus: ObserveSyncStatusUseCase,
 ) : ViewModel() {
 
     private var page: DiaryPage? = null
     private var user: UserProfile? = null
     private val userDisplayNames = mutableMapOf<String, String>()
+    private val isRefreshingRemote = MutableStateFlow(false)
 
     private val _uiState = MutableLiveData(PageDetailUiState(isLoading = true))
     val uiState: LiveData<PageDetailUiState> = _uiState
@@ -161,22 +167,28 @@ class PageDetailViewModel(
                 val favoriteFlow = getFavoritePages(loadedUser.id)
                     .map { pages -> pages.any { it.id == loadedPage.id } }
 
-                combine(commentsFlow, favoriteFlow) { comments, isFavorite ->
-                    comments to isFavorite
+                combine(
+                    commentsFlow,
+                    favoriteFlow,
+                    observeSyncStatus(isRefreshingRemote),
+                ) { comments, isFavorite, syncStatus ->
+                    Triple(comments, isFavorite, syncStatus.toUiModel())
                 }
                     .catch { error ->
                         _uiState.value = loadedPage.toUiState(
                             comments = currentState().comments,
                             isFavorite = currentState().isFavorite,
+                            syncStatus = currentState().syncStatus,
                             errorMessage = error.message,
                         )
                     }
-                    .collect { (comments, isFavorite) ->
+                    .collect { (comments, isFavorite, syncStatus) ->
                         val state = loadedPage.toUiState(
                             comments = comments.map { comment ->
                                 comment.toUiModel(resolveUserDisplayName(comment.authorId))
                             },
                             isFavorite = isFavorite,
+                            syncStatus = syncStatus,
                         )
                         _uiState.value = state.copy(
                             commentDraft = currentState().commentDraft,
@@ -193,6 +205,7 @@ class PageDetailViewModel(
 
     private fun refreshRemoteData(pageId: String, userId: String) {
         viewModelScope.launch {
+            isRefreshingRemote.value = true
             runCatching {
                 refreshPageComments(pageId)
                 refreshFavoritePages(userId)
@@ -200,6 +213,8 @@ class PageDetailViewModel(
                 _uiState.value = currentState().copy(
                     errorMessage = error.message ?: "Errore durante l'aggiornamento della pagina.",
                 )
+            }.also {
+                isRefreshingRemote.value = false
             }
         }
     }
@@ -207,6 +222,7 @@ class PageDetailViewModel(
     private suspend fun DiaryPage.toUiState(
         comments: List<CommentUiModel>,
         isFavorite: Boolean,
+        syncStatus: SyncStatusUiModel = SyncStatusUiModel(),
         errorMessage: String? = null,
     ): PageDetailUiState =
         PageDetailUiState(
@@ -218,6 +234,7 @@ class PageDetailViewModel(
             audioUri = audioUri,
             comments = comments,
             isFavorite = isFavorite,
+            syncStatus = syncStatus,
             errorMessage = errorMessage,
         )
 

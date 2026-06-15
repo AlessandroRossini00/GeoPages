@@ -9,6 +9,8 @@ import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.RefreshDiariesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
+import it.unipi.a.rossini6.geopages.ui.common.toUiModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -17,6 +19,7 @@ import kotlinx.coroutines.launch
 class MapViewModel(
     diaryRepository: DiaryRepository,
     private val refreshDiaries: RefreshDiariesUseCase,
+    observeSyncStatus: ObserveSyncStatusUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
     private val isRefreshing = MutableStateFlow(false)
@@ -28,10 +31,10 @@ class MapViewModel(
     val uiState: LiveData<MapUiState> = combine(
         diaryRepository.getDiaries(),
         userLocation,
-        diaryRepository.observePendingSyncCount(),
+        observeSyncStatus(isRefreshing),
         isRefreshing,
         refreshError,
-    ) { diaries, location, pendingSyncCount, isRefreshing, refreshError ->
+    ) { diaries, location, syncStatus, isRefreshing, refreshError ->
             val nearbyDiaries = if (location == null) {
                 diaries
             } else {
@@ -66,7 +69,8 @@ class MapViewModel(
                         longitude = diary.longitude,
                     )
                 },
-                pendingSyncCount = pendingSyncCount,
+                pendingSyncCount = syncStatus.pendingCount,
+                syncStatus = syncStatus.toUiModel(),
                 errorMessage = refreshError,
             )
         }

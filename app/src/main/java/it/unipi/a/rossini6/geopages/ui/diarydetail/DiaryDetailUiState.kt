@@ -1,5 +1,7 @@
 package it.unipi.a.rossini6.geopages.ui.diarydetail
 
+import it.unipi.a.rossini6.geopages.ui.common.SyncStatusUiModel
+
 data class DiaryDetailUiState(
     val isLoading: Boolean = false,
     val diaryId: String? = null,
@@ -9,5 +11,6 @@ data class DiaryDetailUiState(
     val createdByText: String = "",
     val createdAtText: String = "",
     val pages: List<DiaryPageUiModel> = emptyList(),
+    val syncStatus: SyncStatusUiModel = SyncStatusUiModel(),
     val errorMessage: String? = null,
 )

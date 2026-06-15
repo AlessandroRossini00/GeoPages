@@ -6,6 +6,7 @@ import it.unipi.a.rossini6.geopages.BuildConfig
 import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
 import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
+import it.unipi.a.rossini6.geopages.core.network.NetworkMonitor
 import it.unipi.a.rossini6.geopages.data.local.AppDatabase
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import io.github.jan.supabase.auth.handleDeeplinks
@@ -37,6 +38,10 @@ class ServiceProvider(
 
     val locationService: LocationService by lazy {
         LocationService(applicationContext)
+    }
+
+    val networkMonitor: NetworkMonitor by lazy {
+        NetworkMonitor(applicationContext)
     }
 
     val audioRecorder: AudioRecorder by lazy {

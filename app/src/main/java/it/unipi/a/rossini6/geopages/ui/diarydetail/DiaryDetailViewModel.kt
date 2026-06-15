@@ -19,6 +19,8 @@ import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseC
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
+import it.unipi.a.rossini6.geopages.ui.common.toUiModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
@@ -41,11 +43,13 @@ class DiaryDetailViewModel(
     private val refreshPageComments: RefreshPageCommentsUseCase,
     private val getFavoritePages: GetFavoritePagesUseCase,
     private val refreshFavoritePages: RefreshFavoritePagesUseCase,
+    private val observeSyncStatus: ObserveSyncStatusUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
     private val diary = MutableStateFlow<Diary?>(null)
     private val currentUserId = MutableStateFlow<String?>(null)
     private val isInitialLoading = MutableStateFlow(true)
+    private val isRefreshingRemote = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val userDisplayNames = MutableStateFlow<Map<String, String>>(emptyMap())
 
@@ -57,13 +61,24 @@ class DiaryDetailViewModel(
                 getFavoritePages(userId).map { pages -> pages.map { it.id }.toSet() }
             }
         }
+    private val syncAndError = combine(
+        observeSyncStatus(isRefreshingRemote),
+        errorMessage,
+    ) { syncStatus, error ->
+        syncStatus.toUiModel() to error
+    }
 
     val uiState: LiveData<DiaryDetailUiState> = diary
         .flatMapLatest { loadedDiary ->
             if (loadedDiary == null) {
-                combine(isInitialLoading, errorMessage) { isLoading, error ->
+                combine(
+                    isInitialLoading,
+                    errorMessage,
+                    observeSyncStatus(isRefreshingRemote),
+                ) { isLoading, error, syncStatus ->
                     DiaryDetailUiState(
                         isLoading = isLoading,
+                        syncStatus = syncStatus.toUiModel(),
                         errorMessage = if (isLoading) error else error ?: "Diario non trovato.",
                     )
                 }
@@ -113,6 +128,7 @@ class DiaryDetailViewModel(
     private fun refreshRemoteData(diaryId: String, userId: String?) {
         viewModelScope.launch {
             errorMessage.value = null
+            isRefreshingRemote.value = true
             runCatching {
                 refreshDiaryPages(diaryId)
                 getDiaryPages(diaryId)
@@ -136,6 +152,8 @@ class DiaryDetailViewModel(
                  * il diario locale deve restare leggibile senza mostrare un
                  * errore bloccante dentro la lista delle pagine.
                  */
+            }.also {
+                isRefreshingRemote.value = false
             }
         }
     }
@@ -165,9 +183,10 @@ class DiaryDetailViewModel(
             commentCountsFlow,
             favoritePageIdsFlow,
             userLocation,
-            errorMessage,
             userDisplayNames,
-        ) { commentCounts, favoritePageIds, location, error, displayNames ->
+            syncAndError,
+        ) { commentCounts, favoritePageIds, location, displayNames, syncAndError ->
+            val (syncStatus, error) = syncAndError
             DiaryDetailUiState(
                 diaryId = diary.id,
                 coverImageUri = diary.coverImageUri,
@@ -182,6 +201,7 @@ class DiaryDetailViewModel(
                         authorName = displayNames[page.authorId] ?: page.authorId,
                     )
                 },
+                syncStatus = syncStatus,
                 errorMessage = error,
             )
         }

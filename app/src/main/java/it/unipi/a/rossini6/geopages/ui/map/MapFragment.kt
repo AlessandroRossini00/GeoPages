@@ -121,12 +121,9 @@ class MapFragment : Fragment() {
             updateMapLoading()
             binding.mapEmptyText.visibility =
                 if (isMapReady && !state.isRefreshing && state.markers.isEmpty()) View.VISIBLE else View.GONE
-            binding.mapSyncStatus.visibility = if (state.pendingSyncCount > 0) View.VISIBLE else View.GONE
-            binding.mapSyncStatus.text = resources.getQuantityString(
-                R.plurals.map_pending_sync_count,
-                state.pendingSyncCount,
-                state.pendingSyncCount,
-            )
+            binding.mapSyncStatus.visibility =
+                if (state.syncStatus.shouldShow) View.VISIBLE else View.GONE
+            binding.mapSyncStatus.text = state.syncStatus.message().orEmpty()
             state.errorMessage?.let { showToast(it) }
         }
     }
@@ -146,6 +143,7 @@ class MapFragment : Fragment() {
             return MapViewModel(
                 diaryRepository = appModule.diaryRepository,
                 refreshDiaries = appModule.refreshDiariesUseCase,
+                observeSyncStatus = appModule.observeSyncStatusUseCase,
             ) as T
         }
     }

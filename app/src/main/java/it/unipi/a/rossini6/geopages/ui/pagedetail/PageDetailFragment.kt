@@ -294,6 +294,7 @@ class PageDetailFragment : Fragment() {
                 getFavoritePages = appModule.getFavoritePagesUseCase,
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
                 toggleFavorite = appModule.toggleFavoriteUseCase,
+                observeSyncStatus = appModule.observeSyncStatusUseCase,
             ) as T
         }
     }
