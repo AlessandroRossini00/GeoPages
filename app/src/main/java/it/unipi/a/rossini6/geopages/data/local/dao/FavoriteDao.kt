@@ -41,6 +41,57 @@ interface FavoriteDao {
     @Upsert
     suspend fun upsertAll(favorites: List<FavoriteEntity>)
 
+    @Transaction
+    suspend fun replaceSyncedActiveFromRemote(
+        userId: String,
+        favorites: List<FavoriteEntity>,
+        remotePageIds: List<String>,
+        syncedStatus: String,
+    ) {
+        upsertAll(favorites)
+
+        if (remotePageIds.isEmpty()) {
+            deleteAllSyncedActiveByUser(
+                userId = userId,
+                syncedStatus = syncedStatus,
+            )
+        } else {
+            deleteSyncedActiveMissingFromRemote(
+                userId = userId,
+                remotePageIds = remotePageIds,
+                syncedStatus = syncedStatus,
+            )
+        }
+    }
+
+    @Query(
+        """
+        DELETE FROM favorites
+        WHERE userId = :userId
+        AND syncStatus = :syncedStatus
+        AND isDeleted = 0
+        AND pageId NOT IN (:remotePageIds)
+        """,
+    )
+    suspend fun deleteSyncedActiveMissingFromRemote(
+        userId: String,
+        remotePageIds: List<String>,
+        syncedStatus: String,
+    )
+
+    @Query(
+        """
+        DELETE FROM favorites
+        WHERE userId = :userId
+        AND syncStatus = :syncedStatus
+        AND isDeleted = 0
+        """,
+    )
+    suspend fun deleteAllSyncedActiveByUser(
+        userId: String,
+        syncedStatus: String,
+    )
+
     @Query(
         """
         UPDATE favorites

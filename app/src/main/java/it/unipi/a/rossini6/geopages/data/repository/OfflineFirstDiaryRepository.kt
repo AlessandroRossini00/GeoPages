@@ -174,7 +174,10 @@ class OfflineFirstDiaryRepository(
         runCatching {
             remoteRepository.getFavorites(userId)
         }.onSuccess { favorites: List<Favorite> ->
-            localRepository.upsertFavoritesFromRemote(favorites)
+            localRepository.replaceSyncedFavoritesFromRemote(
+                userId = userId,
+                favorites = favorites,
+            )
         }
     }
 

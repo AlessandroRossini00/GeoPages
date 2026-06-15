@@ -165,6 +165,15 @@ class LocalDiaryRepository(
         favoriteDao.upsertAll(favorites.map { it.toEntity(SyncStatus.SYNCED) })
     }
 
+    suspend fun replaceSyncedFavoritesFromRemote(userId: String, favorites: List<Favorite>) {
+        favoriteDao.replaceSyncedActiveFromRemote(
+            userId = userId,
+            favorites = favorites.map { it.toEntity(SyncStatus.SYNCED) },
+            remotePageIds = favorites.map { favorite -> favorite.pageId },
+            syncedStatus = SyncStatus.SYNCED.name,
+        )
+    }
+
     suspend fun markFavoriteSynced(id: String) {
         favoriteDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
     }
