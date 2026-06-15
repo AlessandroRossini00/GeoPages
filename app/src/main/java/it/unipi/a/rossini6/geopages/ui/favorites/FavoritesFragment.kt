@@ -62,6 +62,11 @@ class FavoritesFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshFavorites()
+    }
+
     private class FavoritesViewModelFactory(
         private val appModule: AppModule,
     ) : ViewModelProvider.Factory {
@@ -69,6 +74,7 @@ class FavoritesFragment : Fragment() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return FavoritesViewModel(
                 getCurrentUser = appModule.getCurrentUserUseCase,
+                getUserProfileById = appModule.getUserProfileByIdUseCase,
                 getFavoritePages = appModule.getFavoritePagesUseCase,
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
             ) as T

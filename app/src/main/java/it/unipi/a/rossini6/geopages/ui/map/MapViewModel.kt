@@ -22,6 +22,8 @@ class MapViewModel(
     private val isRefreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<String?>(null)
     private var lastRefreshLocation: UserLocation? = null
+    var hasCompletedInitialMapLoad: Boolean = false
+        private set
 
     val uiState: LiveData<MapUiState> = combine(
         diaryRepository.getDiaries(),
@@ -43,7 +45,8 @@ class MapViewModel(
                 }
             }
             MapUiState(
-                isLoading = isRefreshing,
+                isLoading = false,
+                isRefreshing = isRefreshing,
                 markers = nearbyDiaries.mapIndexed { index, diary ->
                     val distanceText = location?.let {
                         val distanceMeters = DistanceCalculator.distanceMeters(
@@ -88,6 +91,10 @@ class MapViewModel(
             lastRefreshLocation = location
             refreshRemoteDiaries(location)
         }
+    }
+
+    fun markInitialMapLoaded() {
+        hasCompletedInitialMapLoad = true
     }
 
     private fun refreshRemoteDiaries(location: UserLocation) {

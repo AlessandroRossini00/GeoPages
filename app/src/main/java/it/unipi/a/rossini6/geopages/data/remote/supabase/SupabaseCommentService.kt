@@ -13,7 +13,13 @@ class SupabaseCommentService(
             .decodeList<CommentDto>()
 
     suspend fun getCommentsByPageId(pageId: String): List<CommentDto> =
-        getComments().filter { comment -> comment.pageId == pageId }
+        client.from(TABLE_COMMENTS)
+            .select {
+                filter {
+                    eq("page_id", pageId)
+                }
+            }
+            .decodeList<CommentDto>()
 
     suspend fun upsertComment(comment: CommentDto) {
         client.from(TABLE_COMMENTS).upsert(comment)

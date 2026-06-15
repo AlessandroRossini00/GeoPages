@@ -41,9 +41,7 @@ class AuthGateFragment : Fragment() {
         loadingHost?.showGlobalLoading(getString(R.string.global_loading))
 
         viewModel.destination.observe(viewLifecycleOwner) { destination ->
-            if (destination == AuthGateDestination.Main) {
-                loadingHost?.showGlobalLoading(getString(R.string.map_loading))
-            } else {
+            if (destination != AuthGateDestination.Main) {
                 loadingHost?.hideGlobalLoading()
             }
 

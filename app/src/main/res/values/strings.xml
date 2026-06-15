@@ -87,6 +87,8 @@
     <string name="create_page_audio_unavailable">Registrazione audio non disponibile.</string>
     <string name="create_page_audio_too_short">Audio non salvato: registrazione troppo breve.</string>
     <string name="create_page_save_button">Salva pagina</string>
+    <string name="create_page_save_loading">Salvataggio...</string>
+    <string name="create_page_text_required">Scrivi un testo per poter salvare la pagina.</string>
     <string name="page_detail_add_favorite">Aggiungi ai preferiti</string>
     <string name="page_detail_remove_favorite">Rimuovi dai preferiti</string>
     <string name="page_detail_image">Foto della pagina</string>

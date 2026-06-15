@@ -11,6 +11,7 @@ import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.RefreshPageCommentsUseCase
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 class PageDetailViewModel(
     private val pageId: String?,
     private val getCurrentUser: GetCurrentUserUseCase,
+    private val getUserProfileById: GetUserProfileByIdUseCase,
     private val createLocalUser: CreateLocalUserUseCase,
     private val getDiaryPageById: GetDiaryPageByIdUseCase,
     private val getPageComments: GetPageCommentsUseCase,
@@ -38,6 +40,7 @@ class PageDetailViewModel(
 
     private var page: DiaryPage? = null
     private var user: UserProfile? = null
+    private val userDisplayNames = mutableMapOf<String, String>()
 
     private val _uiState = MutableLiveData(PageDetailUiState(isLoading = true))
     val uiState: LiveData<PageDetailUiState> = _uiState
@@ -110,6 +113,16 @@ class PageDetailViewModel(
         }
     }
 
+    fun refreshRemoteData() {
+        val currentPage = page ?: return
+        val currentUser = user ?: return
+
+        refreshRemoteData(
+            pageId = currentPage.id,
+            userId = currentUser.id,
+        )
+    }
+
     private fun loadPage() {
         viewModelScope.launch {
             if (pageId.isNullOrBlank()) {
@@ -129,29 +142,29 @@ class PageDetailViewModel(
                 user = loadedUser
                 page = loadedPage
 
-                refreshPageComments(loadedPage.id)
-                refreshFavoritePages(loadedUser.id)
+                refreshRemoteData()
 
                 val commentsFlow = getPageComments(loadedPage.id)
                 val favoriteFlow = getFavoritePages(loadedUser.id)
                     .map { pages -> pages.any { it.id == loadedPage.id } }
 
                 combine(commentsFlow, favoriteFlow) { comments, isFavorite ->
-                    loadedPage.toUiState(
-                        comments = comments.map { comment -> comment.toUiModel() },
-                        isFavorite = isFavorite,
-                    )
+                    comments to isFavorite
                 }
                     .catch { error ->
-                        emit(
-                            loadedPage.toUiState(
-                                comments = currentState().comments,
-                                isFavorite = currentState().isFavorite,
-                                errorMessage = error.message,
-                            ),
+                        _uiState.value = loadedPage.toUiState(
+                            comments = currentState().comments,
+                            isFavorite = currentState().isFavorite,
+                            errorMessage = error.message,
                         )
                     }
-                    .collect { state ->
+                    .collect { (comments, isFavorite) ->
+                        val state = loadedPage.toUiState(
+                            comments = comments.map { comment ->
+                                comment.toUiModel(resolveUserDisplayName(comment.authorId))
+                            },
+                            isFavorite = isFavorite,
+                        )
                         _uiState.value = state.copy(
                             commentDraft = currentState().commentDraft,
                             isSubmitting = false,
@@ -160,6 +173,19 @@ class PageDetailViewModel(
             } catch (error: Exception) {
                 _uiState.value = PageDetailUiState(
                     errorMessage = error.message ?: "Errore durante il caricamento della pagina.",
+                )
+            }
+        }
+    }
+
+    private fun refreshRemoteData(pageId: String, userId: String) {
+        viewModelScope.launch {
+            runCatching {
+                refreshPageComments(pageId)
+                refreshFavoritePages(userId)
+            }.onFailure { error ->
+                _uiState.value = currentState().copy(
+                    errorMessage = error.message ?: "Errore durante l'aggiornamento della pagina.",
                 )
             }
         }
@@ -181,7 +207,7 @@ class PageDetailViewModel(
         return newUser
     }
 
-    private fun DiaryPage.toUiState(
+    private suspend fun DiaryPage.toUiState(
         comments: List<CommentUiModel>,
         isFavorite: Boolean,
         errorMessage: String? = null,
@@ -189,7 +215,7 @@ class PageDetailViewModel(
         PageDetailUiState(
             pageId = id,
             dateText = pageDate,
-            authorText = "Autore: $authorId",
+            authorText = resolveUserDisplayName(authorId),
             text = text,
             imageUri = imageUri,
             audioUri = audioUri,
@@ -198,13 +224,25 @@ class PageDetailViewModel(
             errorMessage = errorMessage,
         )
 
-    private fun Comment.toUiModel(): CommentUiModel =
+    private fun Comment.toUiModel(authorName: String): CommentUiModel =
         CommentUiModel(
             commentId = id,
-            authorText = "Autore: $authorId",
+            authorText = authorName,
             text = text,
             createdAtText = DateUtils.formatTimestampForUi(createdAt),
         )
+
+    private suspend fun resolveUserDisplayName(userId: String): String {
+        if (userId.isBlank()) return userId
+        userDisplayNames[userId]?.let { displayName -> return displayName }
+
+        val displayName = getUserProfileById(userId)?.displayName() ?: userId
+        userDisplayNames[userId] = displayName
+        return displayName
+    }
+
+    private fun UserProfile.displayName(): String =
+        username.ifBlank { fullName.orEmpty() }.ifBlank { id }
 
     private fun currentState(): PageDetailUiState =
         _uiState.value ?: PageDetailUiState()

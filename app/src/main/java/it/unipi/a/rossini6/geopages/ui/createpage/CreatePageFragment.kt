@@ -5,12 +5,16 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.graphics.Rect
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
@@ -25,6 +29,7 @@ import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreatePageBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import java.io.File
 
 class CreatePageFragment : Fragment() {
@@ -36,6 +41,8 @@ class CreatePageFragment : Fragment() {
     private var currentPageImageFile: File? = null
     private var currentPageAudioFile: File? = null
     private var isRecordingAudio = false
+    private var loaderShownAtMillis: Long? = null
+    private var isHoldingLoaderMinimum = false
     private val audioRecorder by lazy { appModule.audioRecorder }
     private val audioPlayer by lazy { appModule.audioPlayer }
 
@@ -59,7 +66,7 @@ class CreatePageFragment : Fragment() {
         val isGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (isGranted) {
-            viewModel.loadCurrentLocation()
+            viewModel.loadBestAvailableLocation()
         } else {
             viewModel.onLocationPermissionDenied()
         }
@@ -97,11 +104,31 @@ class CreatePageFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigateBackWithGlobalLoading()
+                }
+            },
+        )
+
         binding.createPageText.doAfterTextChanged { text ->
             viewModel.onTextChanged(text?.toString().orEmpty())
         }
         binding.createPageText.setOnFocusChangeListener { _, hasFocus ->
-            setKeyboardDismissOverlaysVisible(hasFocus)
+            if (!hasFocus) {
+                setKeyboardDismissOverlaysVisible(false)
+            }
+        }
+        binding.createPageEditorCard.setOnClickListener {
+            focusTextEditor()
+        }
+        binding.createPageScroll.setOnTouchListener { _, event ->
+            handleKeyboardDismissTouch(event)
+        }
+        binding.createPageActionBar.setOnTouchListener { _, event ->
+            handleKeyboardDismissTouch(event)
         }
         binding.createPageKeyboardTopDismissOverlay.setOnClickListener {
             hideKeyboard()
@@ -127,13 +154,13 @@ class CreatePageFragment : Fragment() {
             renderState(state)
             if (!hasRequestedLocation && !state.isLoading && state.diaryId != null) {
                 hasRequestedLocation = true
-                requestCurrentLocation()
+                requestBestAvailableLocation()
             }
         }
         viewModel.pageSaved.observe(viewLifecycleOwner) { wasSaved ->
             if (wasSaved == true) {
                 viewModel.onSaveNavigationHandled()
-                findNavController().popBackStack()
+                navigateBackWithGlobalLoading()
             }
         }
     }
@@ -161,6 +188,7 @@ class CreatePageFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        binding.root.removeCallbacks(hideMinimumLoaderRunnable)
         audioPlayer.release()
         if (isRecordingAudio) {
             audioRecorder.stopAndDiscard()
@@ -172,10 +200,20 @@ class CreatePageFragment : Fragment() {
     }
 
     private fun renderState(state: CreatePageUiState) {
-        val isBusy = state.isLoading || state.isSaving
-        binding.createPageProgress.visibility = if (isBusy) View.VISIBLE else View.GONE
-        setCreatePageContentVisible(!isBusy)
-        if (isBusy) {
+        val isWaitingForRules = state.diaryId != null &&
+            state.errorMessage == null &&
+            (state.canWritePageHere == null || state.hasUserWrittenToday == null)
+        val isBlockingLoad = state.isLoading || isWaitingForRules
+        val isBusy = isBlockingLoad || state.isSaving
+        val shouldShowLoader = shouldShowMinimumLoader(isBlockingLoad)
+
+        val isInitialContentMissing = state.diaryTitle.isBlank() && state.positionText.isBlank()
+        val shouldHideContent = shouldShowLoader ||
+            isWaitingForRules ||
+            (isBlockingLoad && isInitialContentMissing)
+        binding.createPageProgress.visibility = if (shouldShowLoader) View.VISIBLE else View.GONE
+        setCreatePageContentVisible(!shouldHideContent)
+        if (shouldHideContent) {
             setKeyboardDismissOverlaysVisible(false)
         }
 
@@ -183,18 +221,30 @@ class CreatePageFragment : Fragment() {
         binding.createPagePosition.text = listOf(state.positionText, state.distanceText)
             .filter { it.isNotBlank() }
             .joinToString(separator = "\n")
-        binding.createPageText.isEnabled = !isBusy && canSaveForRules(state)
+        binding.createPageText.isEnabled = !shouldHideContent && !state.isSaving
         binding.createPagePhotoButton.isEnabled = !isBusy && !isRecordingAudio
         binding.createPageAudioButton.isEnabled = !isBusy
         binding.createPagePlayAudioButton.isEnabled = !isBusy && !isRecordingAudio
         binding.createPageSaveButton.isEnabled =
-            !isBusy &&
+            !isBlockingLoad &&
+                !state.isSaving &&
                 !isRecordingAudio &&
-                canSaveForRules(state) &&
-                state.text.isNotBlank()
+                canSaveForRules(state)
+        binding.createPageSaveButton.text =
+            if (state.isSaving) {
+                getString(R.string.create_page_save_loading)
+            } else {
+                getString(R.string.create_page_save_button)
+            }
+        binding.createPageTextHelper.visibility =
+            if (!shouldHideContent && canSaveForRules(state) && state.text.isBlank()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         val hasImage = !state.imageUri.isNullOrBlank()
-        binding.createPagePhotoPreview.visibility =
-            if (!isBusy && hasImage) View.VISIBLE else View.GONE
+        binding.createPagePhotoPreviewCard.visibility =
+            if (!isBlockingLoad && hasImage) View.VISIBLE else View.GONE
         binding.createPagePhotoButton.text = getString(R.string.create_page_photo_button)
         if (!state.imageUri.isNullOrBlank()) {
             binding.createPagePhotoPreview.apply {
@@ -205,7 +255,9 @@ class CreatePageFragment : Fragment() {
         }
         val hasAudio = !state.audioUri.isNullOrBlank()
         binding.createPageAudioReviewActions.visibility =
-            if (!isBusy && hasAudio && !isRecordingAudio) View.VISIBLE else View.GONE
+            if (!isBlockingLoad && hasAudio && !isRecordingAudio) View.VISIBLE else View.GONE
+        binding.createPageAudioStatus.visibility =
+            if (!isBlockingLoad && isRecordingAudio) View.VISIBLE else View.GONE
         binding.createPageAudioStatus.text = when {
             isRecordingAudio -> getString(R.string.create_page_audio_recording)
             hasAudio -> getString(R.string.create_page_audio_attached)
@@ -237,17 +289,11 @@ class CreatePageFragment : Fragment() {
 
     private fun setCreatePageContentVisible(isVisible: Boolean) {
         val visibility = if (isVisible) View.VISIBLE else View.GONE
-        binding.createPageTitle.visibility = visibility
-        binding.createPageDiaryTitle.visibility = visibility
-        binding.createPagePosition.visibility = visibility
-        binding.createPageAvailability.visibility = visibility
-        binding.createPageMediaActions.visibility = visibility
-        binding.createPageAudioStatus.visibility = visibility
-        binding.createPageText.visibility = visibility
-        binding.createPageSaveButton.visibility = visibility
+        binding.createPageScroll.visibility = visibility
+        binding.createPageActionBar.visibility = visibility
     }
 
-    private fun requestCurrentLocation() {
+    private fun requestBestAvailableLocation() {
         val hasFineLocation = ContextCompat.checkSelfPermission(
             requireContext(),
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -258,7 +304,7 @@ class CreatePageFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasFineLocation || hasCoarseLocation) {
-            viewModel.loadCurrentLocation()
+            viewModel.loadBestAvailableLocation()
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -366,10 +412,79 @@ class CreatePageFragment : Fragment() {
         inputMethodManager.hideSoftInputFromWindow(binding.createPageText.windowToken, 0)
     }
 
+    private fun focusTextEditor() {
+        if (!binding.createPageText.isEnabled) return
+
+        binding.createPageText.requestFocus()
+        val inputMethodManager = requireContext()
+            .getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.showSoftInput(binding.createPageText, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    private fun navigateBackWithGlobalLoading() {
+        hideKeyboard()
+        val loadingHost = activity as? GlobalLoadingHost
+        if (loadingHost == null) {
+            findNavController().popBackStack()
+            return
+        }
+
+        loadingHost.popBackStackWithGlobalLoading(getString(R.string.global_loading))
+    }
+
+    private fun shouldShowMinimumLoader(isBusy: Boolean): Boolean {
+        if (isBusy) {
+            binding.root.removeCallbacks(hideMinimumLoaderRunnable)
+            isHoldingLoaderMinimum = false
+            if (loaderShownAtMillis == null) {
+                loaderShownAtMillis = SystemClock.elapsedRealtime()
+            }
+            return true
+        }
+
+        val shownAt = loaderShownAtMillis ?: return false
+        val elapsedMillis = SystemClock.elapsedRealtime() - shownAt
+        if (elapsedMillis >= MIN_LOADER_VISIBLE_MILLIS) {
+            loaderShownAtMillis = null
+            isHoldingLoaderMinimum = false
+            return false
+        }
+
+        if (!isHoldingLoaderMinimum) {
+            isHoldingLoaderMinimum = true
+            binding.root.postDelayed(hideMinimumLoaderRunnable, MIN_LOADER_VISIBLE_MILLIS - elapsedMillis)
+        }
+
+        return true
+    }
+
+    private val hideMinimumLoaderRunnable = Runnable {
+        if (_binding == null) return@Runnable
+
+        loaderShownAtMillis = null
+        isHoldingLoaderMinimum = false
+        val state = viewModel.uiState.value ?: return@Runnable
+        renderState(state)
+    }
+
     private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
-        val visibility = if (isVisible) View.VISIBLE else View.GONE
-        binding.createPageKeyboardTopDismissOverlay.visibility = visibility
-        binding.createPageKeyboardBottomDismissOverlay.visibility = visibility
+        binding.createPageKeyboardTopDismissOverlay.visibility = View.GONE
+        binding.createPageKeyboardBottomDismissOverlay.visibility = View.GONE
+    }
+
+    private fun handleKeyboardDismissTouch(event: MotionEvent): Boolean {
+        if (event.action != MotionEvent.ACTION_DOWN) return false
+        if (!binding.createPageText.hasFocus()) return false
+        if (isTouchInsideView(binding.createPageText, event)) return false
+
+        hideKeyboard()
+        return true
+    }
+
+    private fun isTouchInsideView(view: View, event: MotionEvent): Boolean {
+        val bounds = Rect()
+        view.getGlobalVisibleRect(bounds)
+        return bounds.contains(event.rawX.toInt(), event.rawY.toInt())
     }
 
     private fun showToast(message: String) {
@@ -399,5 +514,6 @@ class CreatePageFragment : Fragment() {
 
     companion object {
         const val ARG_DIARY_ID = "diaryId"
+        private const val MIN_LOADER_VISIBLE_MILLIS = 300L
     }
 }

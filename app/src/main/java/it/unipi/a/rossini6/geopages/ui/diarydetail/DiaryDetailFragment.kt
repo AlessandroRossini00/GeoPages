@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
@@ -24,7 +23,6 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
-import kotlinx.coroutines.launch
 
 class DiaryDetailFragment : Fragment() {
 
@@ -59,7 +57,7 @@ class DiaryDetailFragment : Fragment() {
         val isGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (isGranted) {
-            loadCurrentLocation()
+            loadLastKnownLocation()
         }
     }
 
@@ -81,7 +79,7 @@ class DiaryDetailFragment : Fragment() {
         binding.diaryDetailCreatePageButton.setOnClickListener {
             navigateToCreatePage()
         }
-        requestCurrentLocation()
+        requestLastKnownLocation()
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
@@ -97,24 +95,42 @@ class DiaryDetailFragment : Fragment() {
     private fun renderState(state: DiaryDetailUiState) {
         diaryPagesAdapter.submitList(state.pages)
 
+        val hasDiary = !state.diaryId.isNullOrBlank()
+        val shouldShowContent = !state.isLoading && hasDiary
+        val shouldShowBlockingError = !hasDiary && state.errorMessage != null
+        val shouldShowEmptyPages = hasDiary && state.pages.isEmpty()
+        val shouldShowScroll = shouldShowContent || (!state.isLoading && shouldShowBlockingError)
+
         binding.diaryDetailProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.diaryDetailScroll.visibility =
+            if (shouldShowScroll) View.VISIBLE else View.GONE
         binding.diaryDetailContent.visibility =
-            if (!state.isLoading && state.errorMessage == null) View.VISIBLE else View.GONE
-        binding.diaryDetailMessage.text = state.errorMessage ?: getString(R.string.diary_detail_empty_pages)
+            if (shouldShowContent) View.VISIBLE else View.GONE
+        binding.diaryPagesTitle.visibility =
+            if (shouldShowContent) View.VISIBLE else View.GONE
+        binding.diaryDetailMessage.text = if (shouldShowBlockingError) {
+            state.errorMessage
+        } else {
+            getString(R.string.diary_detail_empty_pages)
+        }
         binding.diaryDetailMessage.visibility =
-            if (!state.isLoading && (state.errorMessage != null || state.pages.isEmpty())) {
+            if (!state.isLoading && (shouldShowBlockingError || shouldShowEmptyPages)) {
                 View.VISIBLE
             } else {
                 View.GONE
             }
         binding.diaryPagesRecycler.visibility =
-            if (state.pages.isEmpty()) View.GONE else View.VISIBLE
+            if (shouldShowContent && state.pages.isNotEmpty()) View.VISIBLE else View.GONE
 
         binding.diaryDetailTitle.text = state.titleText
         binding.diaryDetailPosition.text = state.positionText
         binding.diaryDetailCreatedBy.text = state.createdByText
         binding.diaryDetailCreatedAt.text = state.createdAtText
         binding.diaryDetailCreatePageButton.isEnabled = !state.diaryId.isNullOrBlank()
+        binding.diaryCreatePageActionBar.visibility =
+            if (shouldShowContent) View.VISIBLE else View.GONE
+        binding.diaryDetailCreatePageButton.visibility =
+            if (shouldShowContent) View.VISIBLE else View.GONE
 
         if (state.coverImageUri.isNullOrBlank()) {
             binding.diaryCoverImage.setImageResource(R.drawable.ic_map_24)
@@ -136,7 +152,7 @@ class DiaryDetailFragment : Fragment() {
         )
     }
 
-    private fun requestCurrentLocation() {
+    private fun requestLastKnownLocation() {
         val hasFineLocation = ContextCompat.checkSelfPermission(
             requireContext(),
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -147,7 +163,7 @@ class DiaryDetailFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasFineLocation || hasCoarseLocation) {
-            loadCurrentLocation()
+            loadLastKnownLocation()
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -158,14 +174,12 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
-    private fun loadCurrentLocation() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            when (val result = locationService.getCurrentLocation()) {
-                is LocationResult.Success -> viewModel.setUserLocation(result.location)
-                LocationResult.PermissionMissing -> Unit
-                LocationResult.ProviderDisabled -> showToast("Posizione disattivata: mostro solo le coordinate.")
-                LocationResult.Unavailable -> showToast("Posizione non disponibile: mostro solo le coordinate.")
-            }
+    private fun loadLastKnownLocation() {
+        when (val result = locationService.getLastKnownLocation()) {
+            is LocationResult.Success -> viewModel.setUserLocation(result.location)
+            LocationResult.PermissionMissing -> Unit
+            LocationResult.ProviderDisabled -> Unit
+            LocationResult.Unavailable -> Unit
         }
     }
 
@@ -184,10 +198,12 @@ class DiaryDetailFragment : Fragment() {
             return DiaryDetailViewModel(
                 diaryId = diaryId,
                 getCurrentUser = appModule.getCurrentUserUseCase,
+                getUserProfileById = appModule.getUserProfileByIdUseCase,
                 getDiaryById = appModule.getDiaryByIdUseCase,
                 getDiaryPages = appModule.getDiaryPagesUseCase,
                 refreshDiaryPages = appModule.refreshDiaryPagesUseCase,
                 getPageComments = appModule.getPageCommentsUseCase,
+                refreshPageComments = appModule.refreshPageCommentsUseCase,
                 getFavoritePages = appModule.getFavoritePagesUseCase,
                 refreshFavoritePages = appModule.refreshFavoritePagesUseCase,
             ) as T

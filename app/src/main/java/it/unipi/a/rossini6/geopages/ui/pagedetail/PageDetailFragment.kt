@@ -8,16 +8,20 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.doOnLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.databinding.FragmentPageDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 
 class PageDetailFragment : Fragment() {
 
@@ -54,6 +58,15 @@ class PageDetailFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    navigateBackWithGlobalLoading()
+                }
+            },
+        )
+
         binding.pageCommentsCompose.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
@@ -63,6 +76,7 @@ class PageDetailFragment : Fragment() {
 
         binding.pageCommentInput.doAfterTextChanged { text ->
             viewModel.onCommentDraftChanged(text?.toString().orEmpty())
+            binding.root.post { updateScrollEndSpace() }
         }
         binding.pageCommentInput.setOnFocusChangeListener { _, hasFocus ->
             setKeyboardDismissOverlaysVisible(hasFocus)
@@ -82,6 +96,9 @@ class PageDetailFragment : Fragment() {
         binding.pageAudioButton.setOnClickListener {
             viewModel.uiState.value?.audioUri?.let(::playAudio)
         }
+        binding.pageCommentInputContainer.doOnLayout {
+            updateScrollEndSpace()
+        }
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
@@ -94,18 +111,25 @@ class PageDetailFragment : Fragment() {
         super.onDestroyView()
     }
 
+    override fun onResume() {
+        super.onResume()
+        appModule.enqueueOneTimeSync()
+        viewModel.refreshRemoteData()
+    }
+
     private fun renderState(state: PageDetailUiState) {
         commentsState.value = state.comments
 
         val hasPageContent = state.pageId != null
-        binding.pageDetailProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        val shouldShowLoader = state.isLoading
+        binding.pageDetailProgress.visibility = if (shouldShowLoader) View.VISIBLE else View.GONE
         binding.pageDetailContent.visibility =
-            if (!state.isLoading && hasPageContent) View.VISIBLE else View.GONE
+            if (!shouldShowLoader && hasPageContent) View.VISIBLE else View.GONE
         binding.pageCommentInputContainer.visibility =
-            if (!state.isLoading && hasPageContent) View.VISIBLE else View.GONE
+            if (!shouldShowLoader && hasPageContent) View.VISIBLE else View.GONE
         binding.pageDetailMessage.text = state.errorMessage
         binding.pageDetailMessage.visibility =
-            if (!state.isLoading && !hasPageContent && state.errorMessage != null) {
+            if (!shouldShowLoader && !hasPageContent && state.errorMessage != null) {
                 View.VISIBLE
             } else {
                 View.GONE
@@ -132,43 +156,62 @@ class PageDetailFragment : Fragment() {
             if (state.comments.isEmpty()) View.GONE else View.VISIBLE
 
         if (state.imageUri.isNullOrBlank()) {
-            binding.pageImage.visibility = View.GONE
+            binding.pageImageCard.visibility = View.GONE
         } else {
-            binding.pageImage.visibility = View.VISIBLE
+            binding.pageImageCard.visibility = View.VISIBLE
             binding.pageImage.setImageURI(Uri.parse(state.imageUri))
         }
 
         binding.pageAudioButton.visibility =
             if (state.audioUri.isNullOrBlank()) View.GONE else View.VISIBLE
 
-        binding.pageFavoriteButton.setText(
+        binding.pageFavoriteButton.text = null
+        binding.pageFavoriteButton.contentDescription = getString(
             if (state.isFavorite) {
                 it.unipi.a.rossini6.geopages.R.string.page_detail_remove_favorite
             } else {
                 it.unipi.a.rossini6.geopages.R.string.page_detail_add_favorite
             },
         )
-        binding.pageFavoriteButton.setCompoundDrawablesWithIntrinsicBounds(
+        binding.pageFavoriteButton.setIconResource(
             if (state.isFavorite) {
                 it.unipi.a.rossini6.geopages.R.drawable.ic_favorite_24
             } else {
                 it.unipi.a.rossini6.geopages.R.drawable.ic_favorite_border_24
             },
-            0,
-            0,
-            0,
         )
 
         binding.pageFavoriteButton.isEnabled = !state.isSubmitting
         binding.pageAddCommentButton.isEnabled =
             !state.isSubmitting && state.commentDraft.isNotBlank()
         binding.pageCommentInput.isEnabled = !state.isSubmitting
+        binding.root.post { updateScrollEndSpace() }
 
         if (binding.pageCommentInput.text?.toString() != state.commentDraft) {
             binding.pageCommentInput.setText(state.commentDraft)
             binding.pageCommentInput.setSelection(binding.pageCommentInput.text?.length ?: 0)
         }
     }
+
+    private fun updateScrollEndSpace() {
+        if (_binding == null) return
+
+        val inputContainerHeight = binding.pageCommentInputContainer.height
+        if (inputContainerHeight == 0) return
+
+        val bottomMargin = (binding.pageCommentInputContainer.layoutParams as? ViewGroup.MarginLayoutParams)
+            ?.bottomMargin
+            ?: 0
+        val desiredHeight = inputContainerHeight + bottomMargin + scrollEndExtraSpacePx()
+        val layoutParams = binding.pageDetailScrollEndSpace.layoutParams
+        if (layoutParams.height != desiredHeight) {
+            layoutParams.height = desiredHeight
+            binding.pageDetailScrollEndSpace.layoutParams = layoutParams
+        }
+    }
+
+    private fun scrollEndExtraSpacePx(): Int =
+        (8 * resources.displayMetrics.density).toInt()
 
     private fun playAudio(audioUri: String) {
         val didStart = audioPlayer.play(audioUri)
@@ -187,6 +230,19 @@ class PageDetailFragment : Fragment() {
         val inputMethodManager = requireContext()
             .getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         inputMethodManager.hideSoftInputFromWindow(binding.pageCommentInput.windowToken, 0)
+    }
+
+    private fun navigateBackWithGlobalLoading() {
+        hideKeyboard()
+        val loadingHost = activity as? GlobalLoadingHost
+        if (loadingHost == null) {
+            findNavController().popBackStack()
+            return
+        }
+
+        loadingHost.popBackStackWithGlobalLoading(
+            getString(it.unipi.a.rossini6.geopages.R.string.global_loading),
+        )
     }
 
     private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
@@ -210,6 +266,7 @@ class PageDetailFragment : Fragment() {
             return PageDetailViewModel(
                 pageId = pageId,
                 getCurrentUser = appModule.getCurrentUserUseCase,
+                getUserProfileById = appModule.getUserProfileByIdUseCase,
                 createLocalUser = appModule.createLocalUserUseCase,
                 getDiaryPageById = appModule.getDiaryPageByIdUseCase,
                 getPageComments = appModule.getPageCommentsUseCase,

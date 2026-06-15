@@ -9,6 +9,7 @@ import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CompleteUserProfileUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByUsernameUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.HasRemoteSessionUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.IsRemoteAuthAvailableUseCase
@@ -49,6 +50,10 @@ class UseCaseProvider(
 
     val getUserProfileByUsernameUseCase: GetUserProfileByUsernameUseCase by lazy {
         GetUserProfileByUsernameUseCase(profileRepository)
+    }
+
+    val getUserProfileByIdUseCase: GetUserProfileByIdUseCase by lazy {
+        GetUserProfileByIdUseCase(profileRepository)
     }
 
     val validateUserProfileUseCase: ValidateUserProfileUseCase by lazy {

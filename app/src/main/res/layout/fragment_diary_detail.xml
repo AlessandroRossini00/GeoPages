@@ -4,109 +4,172 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="@dimen/activity_horizontal_margin"
+    android:paddingHorizontal="@dimen/activity_horizontal_margin"
     tools:context=".ui.diarydetail.DiaryDetailFragment">
 
     <ProgressBar
         android:id="@+id/diary_detail_progress"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:visibility="gone"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <LinearLayout
-        android:id="@+id/diary_detail_content"
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/diary_detail_scroll"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <ImageView
-            android:id="@+id/diary_cover_image"
-            android:layout_width="match_parent"
-            android:layout_height="180dp"
-            android:background="#FFECEFF1"
-            android:contentDescription="@string/diary_detail_cover_image"
-            android:scaleType="centerCrop"
-            android:src="@drawable/ic_map_24" />
-
-        <TextView
-            android:id="@+id/diary_detail_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textAppearance="?attr/textAppearanceHeadline6"
-            tools:text="Diario del luogo" />
-
-        <TextView
-            android:id="@+id/diary_detail_position"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textAppearance="?attr/textAppearanceBody2"
-            tools:text="43.71600, 10.40170" />
-
-        <TextView
-            android:id="@+id/diary_detail_created_by"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textAppearance="?attr/textAppearanceCaption"
-            tools:text="Creato da local-user" />
-
-        <TextView
-            android:id="@+id/diary_detail_created_at"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="?attr/textAppearanceCaption"
-            tools:text="Creato il 29/05/2026 12:00" />
-
-        <Button
-            android:id="@+id/diary_detail_create_page_button"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/fab_create_page" />
-
-        <TextView
-            android:id="@+id/diary_pages_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/diary_detail_pages_title"
-            android:textAppearance="?attr/textAppearanceSubtitle1" />
-
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/diary_detail_message"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:text="@string/diary_detail_empty_pages"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:paddingBottom="92dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/diary_detail_content" />
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="visible">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/diary_pages_recycler"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/diary_detail_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:cardBackgroundColor="#FFFFFFFF"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="1dp"
+                app:strokeColor="#FFE7E9EC"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <ImageView
+                        android:id="@+id/diary_cover_image"
+                        android:layout_width="match_parent"
+                        android:layout_height="220dp"
+                        android:background="@drawable/bg_diary_cover_rounded"
+                        android:contentDescription="@string/diary_detail_cover_image"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_map_24" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:id="@+id/diary_detail_title"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?attr/textAppearanceHeadline6"
+                            android:textColor="#FF202124"
+                            tools:text="Diario del luogo" />
+
+                        <TextView
+                            android:id="@+id/diary_detail_position"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textAppearance="?attr/textAppearanceBody2"
+                            android:textColor="#FF5F6368"
+                            tools:text="43.71600, 10.40170" />
+
+                        <TextView
+                            android:id="@+id/diary_detail_created_by"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textAppearance="?attr/textAppearanceCaption"
+                            android:textColor="#FF5F6368"
+                            tools:text="Creato da local-user" />
+
+                        <TextView
+                            android:id="@+id/diary_detail_created_at"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textAppearance="?attr/textAppearanceCaption"
+                            android:textColor="#FF5F6368"
+                            tools:text="Creato il 29/05/2026 12:00" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/diary_pages_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/diary_detail_pages_title"
+                android:textAppearance="?attr/textAppearanceSubtitle1"
+                android:textColor="#FF202124" />
+
+            <TextView
+                android:id="@+id/diary_detail_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/diary_detail_empty_pages"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/diary_pages_recycler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:clipToPadding="false"
+                android:nestedScrollingEnabled="false"
+                android:overScrollMode="never"
+                android:visibility="gone"
+                tools:itemCount="3"
+                tools:listitem="@layout/item_diary_page"
+                tools:visibility="visible" />
+
+        </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
+    <FrameLayout
+        android:id="@+id/diary_create_page_action_bar"
         android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:clipToPadding="false"
-        android:paddingBottom="16dp"
+        android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
+        android:paddingTop="6dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/diary_detail_content"
-        tools:listitem="@layout/item_diary_page" />
+        tools:visibility="visible">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/diary_detail_create_page_button"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="@string/fab_create_page"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFFFF"
+            app:backgroundTint="#FF6200EE"
+            app:cornerRadius="16dp"
+            app:icon="@drawable/ic_note_add_24"
+            app:iconGravity="textStart"
+            app:iconPadding="8dp"
+            app:iconTint="#FFFFFFFF" />
+
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

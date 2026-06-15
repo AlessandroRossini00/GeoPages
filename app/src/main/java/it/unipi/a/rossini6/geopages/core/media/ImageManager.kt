@@ -1,6 +1,10 @@
 package it.unipi.a.rossini6.geopages.core.media
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
@@ -71,13 +75,102 @@ object ImageManager {
         return avatarImage
     }
 
+    fun compressImageFile(
+        file: File,
+        maxSize: Int = MAX_IMAGE_SIZE_PX,
+        quality: Int = JPEG_QUALITY,
+    ): Boolean {
+        if (!file.exists() || file.length() == 0L) return false
+
+        val options = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        BitmapFactory.decodeFile(file.absolutePath, options)
+        if (options.outWidth <= 0 || options.outHeight <= 0) return false
+
+        val sampleSize = calculateInSampleSize(
+            width = options.outWidth,
+            height = options.outHeight,
+            maxSize = maxSize,
+        )
+        val bitmap = BitmapFactory.Options()
+            .apply { inSampleSize = sampleSize }
+            .let { decodeOptions ->
+                BitmapFactory.decodeFile(file.absolutePath, decodeOptions)
+            } ?: return false
+
+        val resizedBitmap = bitmap.scaleToMaxSize(maxSize)
+        val rotatedBitmap = resizedBitmap.rotateToFileOrientation(file)
+        val compressedFile = File(file.parentFile, "${file.nameWithoutExtension}_compressed.jpg")
+
+        FileOutputStream(compressedFile).use { output ->
+            rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), output)
+        }
+
+        if (rotatedBitmap !== resizedBitmap) rotatedBitmap.recycle()
+        if (resizedBitmap !== bitmap) resizedBitmap.recycle()
+        bitmap.recycle()
+
+        if (!compressedFile.exists() || compressedFile.length() == 0L) {
+            compressedFile.delete()
+            return false
+        }
+
+        if (!compressedFile.renameTo(file)) {
+            compressedFile.copyTo(file, overwrite = true)
+            compressedFile.delete()
+        }
+        return true
+    }
+
     fun deleteImageIfEmpty(file: File?) {
         if (file != null && file.exists() && file.length() == 0L) {
             file.delete()
         }
     }
 
+    private fun calculateInSampleSize(width: Int, height: Int, maxSize: Int): Int {
+        var sampleSize = 1
+        while ((width / sampleSize) > maxSize || (height / sampleSize) > maxSize) {
+            sampleSize *= 2
+        }
+        return sampleSize
+    }
+
+    private fun Bitmap.scaleToMaxSize(maxSize: Int): Bitmap {
+        val largestSide = maxOf(width, height)
+        if (largestSide <= maxSize) return this
+
+        val scale = maxSize.toFloat() / largestSide
+        return Bitmap.createScaledBitmap(
+            this,
+            (width * scale).toInt().coerceAtLeast(1),
+            (height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+    }
+
+    private fun Bitmap.rotateToFileOrientation(file: File): Bitmap {
+        val degrees = when (
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        ) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (degrees == 0f) return this
+
+        val matrix = Matrix().apply { postRotate(degrees) }
+        return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+    }
+
     private const val DIARY_COVERS_DIRECTORY = "Pictures/diary_covers"
     private const val PAGE_IMAGES_DIRECTORY = "Pictures/page_images"
     private const val AVATARS_DIRECTORY = "Pictures/avatars"
+    private const val MAX_IMAGE_SIZE_PX = 1600
+    private const val JPEG_QUALITY = 82
 }

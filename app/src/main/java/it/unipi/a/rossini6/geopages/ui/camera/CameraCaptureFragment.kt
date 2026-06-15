@@ -14,10 +14,14 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.core.media.ImageManager
 import it.unipi.a.rossini6.geopages.databinding.FragmentCameraCaptureBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class CameraCaptureFragment : Fragment() {
     private var _binding: FragmentCameraCaptureBinding? = null
@@ -144,20 +148,14 @@ class CameraCaptureFragment : Fragment() {
             ContextCompat.getMainExecutor(requireContext()),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
-                    pendingImage = null
-
-                    /*
-                     * Il Fragment chiamante osserva questi valori tramite
-                     * SavedStateHandle. In questo modo CameraCaptureFragment
-                     * resta riusabile per profilo, diario e pagina.
-                     */
-                    findNavController().previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set(RESULT_IMAGE_URI, localImage.uri.toString())
-                    findNavController().previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set(RESULT_IMAGE_FILE_PATH, localImage.file.absolutePath)
-                    findNavController().popBackStack()
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                ImageManager.compressImageFile(localImage.file)
+                            }
+                        }
+                        completeCapture(localImage)
+                    }
                 }
 
                 override fun onError(exception: ImageCaptureException) {
@@ -168,6 +166,23 @@ class CameraCaptureFragment : Fragment() {
                 }
             },
         )
+    }
+
+    private fun completeCapture(localImage: ImageManager.LocalImage) {
+        pendingImage = null
+
+        /*
+         * Il Fragment chiamante osserva questi valori tramite
+         * SavedStateHandle. In questo modo CameraCaptureFragment
+         * resta riusabile per profilo, diario e pagina.
+         */
+        findNavController().previousBackStackEntry
+            ?.savedStateHandle
+            ?.set(RESULT_IMAGE_URI, localImage.uri.toString())
+        findNavController().previousBackStackEntry
+            ?.savedStateHandle
+            ?.set(RESULT_IMAGE_FILE_PATH, localImage.file.absolutePath)
+        findNavController().popBackStack()
     }
 
     private fun createLocalImage(): ImageManager.LocalImage =

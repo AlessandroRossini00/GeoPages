@@ -3,7 +3,7 @@ package it.unipi.a.rossini6.geopages.ui.diarydetail
 data class DiaryPageUiModel(
     val pageId: String,
     val dateText: String,
-    val authorText: String,
+    val authorName: String,
     val text: String,
     val hasImage: Boolean,
     val hasAudio: Boolean,

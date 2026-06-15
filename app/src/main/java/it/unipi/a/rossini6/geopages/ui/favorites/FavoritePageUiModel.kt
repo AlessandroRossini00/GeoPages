@@ -6,4 +6,6 @@ data class FavoritePageUiModel(
     val dateText: String,
     val previewText: String,
     val authorText: String,
+    val hasImage: Boolean,
+    val hasAudio: Boolean,
 )

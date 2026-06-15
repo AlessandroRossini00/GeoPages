@@ -12,7 +12,7 @@ class LocalProfileRepository(
     override suspend fun getCurrentUser(): UserProfile? =
         userProfileDao.getCurrentUser()?.toDomain()
 
-    suspend fun getById(id: String): UserProfile? =
+    override suspend fun getById(id: String): UserProfile? =
         userProfileDao.getById(id)?.toDomain()
 
     override suspend fun getByUsername(username: String): UserProfile? =

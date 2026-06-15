@@ -55,6 +55,11 @@ class RemoteProfileRepository(
         getRemoteProfileByUsernameOrNull(username.trim())
             ?: localProfileRepository.getByUsername(username)
 
+    override suspend fun getById(id: String): UserProfile? =
+        localProfileRepository.getById(id)
+            ?: getRemoteProfileByIdOrNull(id)
+            ?.also { profile -> localProfileRepository.saveProfile(profile) }
+
     override suspend fun saveProfile(userProfile: UserProfile) {
         localProfileRepository.saveProfile(userProfile)
         val remoteProfile = userProfile.avatarUri

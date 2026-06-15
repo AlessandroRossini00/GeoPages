@@ -1,5 +1,6 @@
 package it.unipi.a.rossini6.geopages.data.repository
 
+import android.util.Log
 import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
@@ -123,6 +124,9 @@ class OfflineFirstDiaryRepository(
             remoteRepository.getPageComments(pageId)
         }.onSuccess { comments ->
             localRepository.upsertCommentsFromRemote(comments)
+        }.onFailure { error ->
+            Log.e(TAG, "Failed to refresh comments for page $pageId", error)
+            throw error
         }
     }
 
@@ -172,5 +176,9 @@ class OfflineFirstDiaryRepository(
         }.onSuccess { favorites: List<Favorite> ->
             localRepository.upsertFavoritesFromRemote(favorites)
         }
+    }
+
+    private companion object {
+        const val TAG = "OfflineFirstDiaryRepo"
     }
 }

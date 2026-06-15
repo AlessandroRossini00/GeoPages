@@ -96,7 +96,7 @@ class MapFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         locationService = appModule.locationService
-        updateMapLoading(isLoadingData = true)
+        updateMapLoading()
 
         val mapFragment = childFragmentManager.findFragmentById(
             R.id.google_map_container,
@@ -110,7 +110,7 @@ class MapFragment : Fragment() {
                 moveCameraToUser(it, animate = false)
                 renderMap(latestState)
             } ?: waitForMapTilesIfCameraReady()
-            updateMapLoading(isLoadingData = latestState.isLoading)
+            updateMapLoading()
         }
 
         requestCurrentLocation()
@@ -118,9 +118,9 @@ class MapFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             latestState = state
             renderMap(state)
-            updateMapLoading(isLoadingData = state.isLoading)
+            updateMapLoading()
             binding.mapEmptyText.visibility =
-                if (isMapReady && !state.isLoading && state.markers.isEmpty()) View.VISIBLE else View.GONE
+                if (isMapReady && !state.isRefreshing && state.markers.isEmpty()) View.VISIBLE else View.GONE
             binding.mapSyncStatus.visibility = if (state.pendingSyncCount > 0) View.VISIBLE else View.GONE
             binding.mapSyncStatus.text = resources.getQuantityString(
                 R.plurals.map_pending_sync_count,
@@ -346,26 +346,32 @@ class MapFragment : Fragment() {
     private fun resolveInitialCameraWithoutLocation() {
         hasResolvedInitialCamera = true
         waitForMapTilesIfCameraReady()
-        updateMapLoading(isLoadingData = latestState.isLoading)
+        updateMapLoading()
     }
 
     private fun waitForMapTilesIfCameraReady() {
         val map = googleMap ?: return
         if (!hasResolvedInitialCamera) return
 
-        updateMapLoading(isLoadingData = latestState.isLoading)
+        updateMapLoading()
         map.setOnMapLoadedCallback {
             areMapTilesLoaded = true
-            updateMapLoading(isLoadingData = latestState.isLoading)
+            viewModel.markInitialMapLoaded()
+            updateMapLoading()
             requestStartupSyncAfterMapReady()
         }
     }
 
-    private fun updateMapLoading(isLoadingData: Boolean) {
+    private fun updateMapLoading() {
         val host = loadingHost ?: return
-        if (!isMapReady || !hasResolvedInitialCamera || !areMapTilesLoaded || isLoadingData) {
-            val message = context?.getString(R.string.map_loading) ?: return
-            host.showGlobalLoading(message)
+        val shouldShowFirstMapLoad = !viewModel.hasCompletedInitialMapLoad &&
+            (!isMapReady || !hasResolvedInitialCamera || !areMapTilesLoaded)
+
+        if (shouldShowFirstMapLoad) {
+            if (!host.isGlobalLoadingVisible()) {
+                val message = context?.getString(R.string.map_loading) ?: return
+                host.showGlobalLoading(message)
+            }
         } else {
             host.hideGlobalLoading()
         }

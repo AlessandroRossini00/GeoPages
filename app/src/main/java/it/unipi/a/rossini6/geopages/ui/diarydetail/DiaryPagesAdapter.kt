@@ -33,7 +33,7 @@ class DiaryPagesAdapter(
         fun bind(item: DiaryPageUiModel) {
             val context = binding.root.context
             binding.diaryPageDate.text = item.dateText
-            binding.diaryPageAuthor.text = item.authorText
+            binding.diaryPageAuthor.text = item.authorName
             binding.diaryPageText.text = item.text
             binding.diaryPageComments.text = item.commentCountText
             binding.diaryPageFavorite.setImageResource(

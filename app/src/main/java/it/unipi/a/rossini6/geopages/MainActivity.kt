@@ -2,6 +2,7 @@ package it.unipi.a.rossini6.geopages
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -20,6 +21,17 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
     private lateinit var binding: ActivityMainBinding
     private lateinit var appBarConfiguration: AppBarConfiguration
     private var pendingLoadingMessage: String? = null
+    private var globalLoadingShownAtMillis: Long? = null
+    private var isGlobalLoadingShowScheduled = false
+    private var isGlobalLoadingHideScheduled = false
+    private val showGlobalLoadingRunnable = Runnable {
+        isGlobalLoadingShowScheduled = false
+        applyPendingGlobalLoading()
+    }
+    private val hideGlobalLoadingRunnable = Runnable {
+        isGlobalLoadingHideScheduled = false
+        hideGlobalLoadingNow()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,6 +99,11 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         handleAuthDeeplink(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as GeoPagesApplication).appModule.enqueueOneTimeSync()
+    }
+
     override fun onSupportNavigateUp(): Boolean {
         val navHostFragment = supportFragmentManager
             .findFragmentById(R.id.nav_host_fragment_activity_main) as NavHostFragment
@@ -98,15 +115,67 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         pendingLoadingMessage = message
         if (!::binding.isInitialized) return
 
-        binding.globalLoadingText.text = message
-        binding.globalLoadingOverlay.visibility = View.VISIBLE
+        isGlobalLoadingHideScheduled = false
+        binding.root.removeCallbacks(hideGlobalLoadingRunnable)
+
+        if (binding.globalLoadingOverlay.visibility == View.VISIBLE) {
+            binding.globalLoadingText.text = message
+            return
+        }
+
+        if (!isGlobalLoadingShowScheduled) {
+            isGlobalLoadingShowScheduled = true
+            binding.root.postDelayed(
+                showGlobalLoadingRunnable,
+                GLOBAL_LOADING_APPEAR_DELAY_MILLIS,
+            )
+        }
     }
 
     override fun hideGlobalLoading() {
         pendingLoadingMessage = null
         if (!::binding.isInitialized) return
 
-        binding.globalLoadingOverlay.visibility = View.GONE
+        isGlobalLoadingShowScheduled = false
+        binding.root.removeCallbacks(showGlobalLoadingRunnable)
+
+        val shownAt = globalLoadingShownAtMillis
+        if (binding.globalLoadingOverlay.visibility != View.VISIBLE || shownAt == null) {
+            hideGlobalLoadingNow()
+            return
+        }
+
+        val elapsedMillis = SystemClock.elapsedRealtime() - shownAt
+        if (elapsedMillis >= GLOBAL_LOADING_MIN_VISIBLE_MILLIS) {
+            hideGlobalLoadingNow()
+        } else if (!isGlobalLoadingHideScheduled) {
+            isGlobalLoadingHideScheduled = true
+            binding.root.postDelayed(
+                hideGlobalLoadingRunnable,
+                GLOBAL_LOADING_MIN_VISIBLE_MILLIS - elapsedMillis,
+            )
+        }
+    }
+
+    override fun isGlobalLoadingVisible(): Boolean {
+        if (!::binding.isInitialized) {
+            return pendingLoadingMessage != null || isGlobalLoadingShowScheduled
+        }
+
+        return pendingLoadingMessage != null ||
+            isGlobalLoadingShowScheduled ||
+            binding.globalLoadingOverlay.visibility == View.VISIBLE
+    }
+
+    override fun popBackStackWithGlobalLoading(message: String) {
+        if (!::binding.isInitialized) {
+            findNavController(R.id.nav_host_fragment_activity_main).popBackStack()
+            return
+        }
+
+        showGlobalLoading(message)
+        findNavController(R.id.nav_host_fragment_activity_main).popBackStack()
+        binding.root.post { hideGlobalLoading() }
     }
 
     private fun applyPendingGlobalLoading() {
@@ -116,7 +185,19 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         } else {
             binding.globalLoadingText.text = message
             binding.globalLoadingOverlay.visibility = View.VISIBLE
+            if (globalLoadingShownAtMillis == null) {
+                globalLoadingShownAtMillis = SystemClock.elapsedRealtime()
+            }
         }
+    }
+
+    private fun hideGlobalLoadingNow() {
+        if (!::binding.isInitialized) return
+
+        isGlobalLoadingHideScheduled = false
+        binding.root.removeCallbacks(hideGlobalLoadingRunnable)
+        globalLoadingShownAtMillis = null
+        binding.globalLoadingOverlay.visibility = View.GONE
     }
 
     private fun showMainNavigation(iconResId: Int, contentDescription: String) {
@@ -192,5 +273,10 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
                 }
             },
         )
+    }
+
+    private companion object {
+        const val GLOBAL_LOADING_APPEAR_DELAY_MILLIS = 50L
+        const val GLOBAL_LOADING_MIN_VISIBLE_MILLIS = 200L
     }
 }

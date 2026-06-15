@@ -45,12 +45,34 @@ class CreatePageViewModel(
         loadDiary()
     }
 
-    fun loadCurrentLocation() {
+    fun loadBestAvailableLocation() {
         viewModelScope.launch {
             val loadedDiary = diary
             if (loadedDiary == null) {
                 _uiState.value = currentState().copy(errorMessage = "Diario non trovato.")
                 return@launch
+            }
+
+            when (val lastKnownResult = locationService.getLastKnownLocation()) {
+                is LocationResult.Success -> {
+                    val lastKnownLocation = lastKnownResult.location
+                    userLocation = lastKnownLocation
+                    refreshRules(loadedDiary)
+                    refreshCurrentLocationInBackground(loadedDiary)
+                    return@launch
+                }
+
+                LocationResult.PermissionMissing -> {
+                    showLocationError("Permesso posizione necessario per scrivere una pagina.")
+                    return@launch
+                }
+
+                LocationResult.ProviderDisabled -> {
+                    showLocationError("Posizione disattivata. Attiva GPS o rete e riprova.")
+                    return@launch
+                }
+
+                LocationResult.Unavailable -> Unit
             }
 
             _uiState.value = currentState().copy(isLoading = true, errorMessage = null)
@@ -71,6 +93,21 @@ class CreatePageViewModel(
                 LocationResult.Unavailable -> showLocationError(
                     "Posizione non disponibile. Spostati all'aperto o riprova tra poco.",
                 )
+            }
+        }
+    }
+
+    private fun refreshCurrentLocationInBackground(loadedDiary: Diary) {
+        viewModelScope.launch {
+            when (val result = locationService.getCurrentLocation()) {
+                is LocationResult.Success -> {
+                    userLocation = result.location
+                    refreshRules(loadedDiary)
+                }
+
+                LocationResult.PermissionMissing,
+                LocationResult.ProviderDisabled,
+                LocationResult.Unavailable -> Unit
             }
         }
     }
@@ -278,4 +315,5 @@ class CreatePageViewModel(
         val accuracyText = accuracyMeters?.let { "accuratezza circa ${it.toInt()} m" } ?: "accuratezza n.d."
         return "$distanceText ($accuracyText)"
     }
+
 }

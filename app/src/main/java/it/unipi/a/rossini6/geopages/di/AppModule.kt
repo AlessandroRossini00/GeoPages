@@ -86,6 +86,9 @@ class AppModule(
     val getUserProfileByUsernameUseCase
         get() = useCaseProvider.getUserProfileByUsernameUseCase
 
+    val getUserProfileByIdUseCase
+        get() = useCaseProvider.getUserProfileByIdUseCase
+
     val validateUserProfileUseCase
         get() = useCaseProvider.validateUserProfileUseCase
 
