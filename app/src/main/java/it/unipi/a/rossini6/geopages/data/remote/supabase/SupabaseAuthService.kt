@@ -10,6 +10,7 @@ import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.from
 import it.unipi.a.rossini6.geopages.data.remote.dto.UserProfileDto
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import java.util.Locale
 
 class SupabaseAuthService(
     private val client: SupabaseClient,
@@ -64,11 +65,12 @@ class SupabaseAuthService(
 
     suspend fun getProfileByUsername(username: String): UserProfileDto? =
         client.from(TABLE_PROFILES)
-            .select()
-            .decodeList<UserProfileDto>()
-            .firstOrNull { profile ->
-                profile.username.equals(username, ignoreCase = true)
+            .select {
+                filter {
+                    eq("username", username.trim().lowercase(Locale.US))
+                }
             }
+            .decodeSingleOrNull<UserProfileDto>()
 
     suspend fun getProfileById(id: String): UserProfileDto? =
         client.from(TABLE_PROFILES)

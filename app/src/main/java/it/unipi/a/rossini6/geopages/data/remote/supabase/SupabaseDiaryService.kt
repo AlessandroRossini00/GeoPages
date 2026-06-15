@@ -30,7 +30,13 @@ class SupabaseDiaryService(
             .decodeList<DiaryDto>()
 
     suspend fun getDiaryById(id: String): DiaryDto? =
-        getDiaries().firstOrNull { diary -> diary.id == id }
+        client.from(TABLE_DIARIES)
+            .select {
+                filter {
+                    eq("id", id)
+                }
+            }
+            .decodeSingleOrNull<DiaryDto>()
 
     suspend fun upsertDiary(diary: DiaryDto) {
         require(diary.coverImageUri.startsWith("http://") || diary.coverImageUri.startsWith("https://")) {

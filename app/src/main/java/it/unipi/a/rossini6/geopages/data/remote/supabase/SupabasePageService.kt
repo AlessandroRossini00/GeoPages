@@ -13,10 +13,22 @@ class SupabasePageService(
             .decodeList<DiaryPageDto>()
 
     suspend fun getPagesByDiaryId(diaryId: String): List<DiaryPageDto> =
-        getPages().filter { page -> page.diaryId == diaryId }
+        client.from(TABLE_DIARY_PAGES)
+            .select {
+                filter {
+                    eq("diary_id", diaryId)
+                }
+            }
+            .decodeList<DiaryPageDto>()
 
     suspend fun getPageById(id: String): DiaryPageDto? =
-        getPages().firstOrNull { page -> page.id == id }
+        client.from(TABLE_DIARY_PAGES)
+            .select {
+                filter {
+                    eq("id", id)
+                }
+            }
+            .decodeSingleOrNull<DiaryPageDto>()
 
     suspend fun upsertPage(page: DiaryPageDto) {
         client.from(TABLE_DIARY_PAGES).upsert(page)

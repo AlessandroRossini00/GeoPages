@@ -13,19 +13,23 @@ class SupabaseFavoriteService(
             .decodeList<FavoriteDto>()
 
     suspend fun getFavoritesByUserId(userId: String): List<FavoriteDto> =
-        getFavorites().filter { favorite -> favorite.userId == userId }
+        client.from(TABLE_FAVORITES)
+            .select {
+                filter {
+                    eq("user_id", userId)
+                }
+            }
+            .decodeList<FavoriteDto>()
 
     suspend fun upsertFavorite(favorite: FavoriteDto) {
         client.from(TABLE_FAVORITES).upsert(favorite)
     }
 
     suspend fun deleteFavorite(userId: String, pageId: String) {
-        val existingFavorite = getFavorites()
-            .firstOrNull { favorite -> favorite.userId == userId && favorite.pageId == pageId }
-            ?: return
         client.from(TABLE_FAVORITES).delete {
             filter {
-                eq("id", existingFavorite.id)
+                eq("user_id", userId)
+                eq("page_id", pageId)
             }
         }
     }
