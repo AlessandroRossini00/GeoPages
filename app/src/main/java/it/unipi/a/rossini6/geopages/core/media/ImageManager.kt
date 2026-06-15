@@ -65,6 +65,27 @@ object ImageManager {
         return LocalImage(uri = uri, file = file)
     }
 
+    fun localDiaryCoverImage(context: Context, diaryId: String): LocalImage =
+        localNamedImage(
+            context = context,
+            directoryName = DIARY_COVERS_DIRECTORY,
+            fileName = "diary_cover_${diaryId.sanitizeFileName()}.jpg",
+        )
+
+    fun localPageImage(context: Context, pageId: String): LocalImage =
+        localNamedImage(
+            context = context,
+            directoryName = PAGE_IMAGES_DIRECTORY,
+            fileName = "page_image_${pageId.sanitizeFileName()}.jpg",
+        )
+
+    fun localAvatarImage(context: Context, userId: String): LocalImage =
+        localNamedImage(
+            context = context,
+            directoryName = AVATARS_DIRECTORY,
+            fileName = "avatar_${userId.sanitizeFileName()}.jpg",
+        )
+
     fun copyAvatarImage(context: Context, sourceUri: Uri): LocalImage {
         val avatarImage = createAvatarImage(context)
         context.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -167,6 +188,28 @@ object ImageManager {
         val matrix = Matrix().apply { postRotate(degrees) }
         return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
     }
+
+    private fun localNamedImage(
+        context: Context,
+        directoryName: String,
+        fileName: String,
+    ): LocalImage {
+        val directory = File(context.getExternalFilesDir(null), directoryName)
+        if (!directory.exists()) {
+            directory.mkdirs()
+        }
+
+        val file = File(directory, fileName)
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+        return LocalImage(uri = uri, file = file)
+    }
+
+    private fun String.sanitizeFileName(): String =
+        replace(Regex("[^A-Za-z0-9._-]"), "_")
 
     private const val DIARY_COVERS_DIRECTORY = "Pictures/diary_covers"
     private const val PAGE_IMAGES_DIRECTORY = "Pictures/page_images"

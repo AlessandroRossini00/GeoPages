@@ -9,17 +9,18 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
 import it.unipi.a.rossini6.geopages.core.utils.IdGenerator
 import it.unipi.a.rossini6.geopages.domain.model.Diary
-import it.unipi.a.rossini6.geopages.domain.model.UserProfile
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetOrCreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.CanCreateDiaryHereUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.CreateDiaryUseCase
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 class CreateDiaryViewModel(
     private val locationService: LocationService,
-    private val getCurrentUser: GetCurrentUserUseCase,
-    private val createLocalUser: CreateLocalUserUseCase,
+    private val getOrCreateLocalUser: GetOrCreateLocalUserUseCase,
     private val canCreateDiaryHere: CanCreateDiaryHereUseCase,
     private val createDiary: CreateDiaryUseCase,
 ) : ViewModel() {
@@ -29,6 +30,9 @@ class CreateDiaryViewModel(
 
     private val _uiState = MutableLiveData(CreateDiaryUiState())
     val uiState: LiveData<CreateDiaryUiState> = _uiState
+
+    private val _events = MutableSharedFlow<UiEvent>()
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     fun loadCurrentLocation() {
         viewModelScope.launch {
@@ -100,13 +104,15 @@ class CreateDiaryViewModel(
                     currentState().copy(
                         isLoading = false,
                         canCreateDiaryHere = true,
-                        createdDiaryId = diary.id,
                     )
                 } else {
                     currentState().copy(
                         isLoading = false,
                         errorMessage = "Non e' stato possibile creare il diario.",
                     )
+                }
+                if (wasCreated) {
+                    _events.emit(UiEvent.SaveCompleted)
                 }
             } catch (error: Exception) {
                 _uiState.value = currentState().copy(
@@ -115,10 +121,6 @@ class CreateDiaryViewModel(
                 )
             }
         }
-    }
-
-    fun onNavigationHandled() {
-        _uiState.value = currentState().copy(createdDiaryId = null)
     }
 
     private suspend fun checkCreationAvailability(location: UserLocation) {
@@ -141,22 +143,6 @@ class CreateDiaryViewModel(
                 errorMessage = error.message ?: "Errore durante il controllo della posizione.",
             )
         }
-    }
-
-    private suspend fun getOrCreateLocalUser(): UserProfile {
-        val existingUser = getCurrentUser()
-        if (existingUser != null) return existingUser
-
-        val newUser = UserProfile(
-            id = IdGenerator.generateId(),
-            username = "Utente locale",
-            fullName = null,
-            birthDate = null,
-            avatarUri = null,
-            createdAt = System.currentTimeMillis(),
-        )
-        createLocalUser(newUser)
-        return newUser
     }
 
     private fun currentState(): CreateDiaryUiState =

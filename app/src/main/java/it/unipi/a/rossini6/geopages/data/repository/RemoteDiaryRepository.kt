@@ -104,7 +104,10 @@ class RemoteDiaryRepository(
 
     private suspend fun Diary.withLocalDiaryCover(): Diary {
         val localCoverImageUri = runCatching {
-            storageService.downloadDiaryCover(coverImageUri)
+            storageService.downloadDiaryCover(
+                diaryId = id,
+                coverImageUrl = coverImageUri,
+            )
         }.getOrDefault(coverImageUri)
         return copy(coverImageUri = localCoverImageUri)
     }
@@ -112,7 +115,10 @@ class RemoteDiaryRepository(
     private suspend fun DiaryPage.withLocalPageImage(): DiaryPage {
         val remoteImageUri = imageUri ?: return this
         val localImageUri = runCatching {
-            storageService.downloadPageImage(remoteImageUri)
+            storageService.downloadPageImage(
+                pageId = id,
+                imageUrl = remoteImageUri,
+            )
         }.getOrDefault(remoteImageUri)
         return copy(imageUri = localImageUri)
     }

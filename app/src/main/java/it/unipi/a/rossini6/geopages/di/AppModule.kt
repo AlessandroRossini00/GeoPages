@@ -98,6 +98,9 @@ class AppModule(
     val createLocalUserUseCase
         get() = useCaseProvider.createLocalUserUseCase
 
+    val getOrCreateLocalUserUseCase
+        get() = useCaseProvider.getOrCreateLocalUserUseCase
+
     val isRemoteAuthAvailableUseCase
         get() = useCaseProvider.isRemoteAuthAvailableUseCase
 

@@ -12,20 +12,21 @@ import it.unipi.a.rossini6.geopages.core.utils.DateUtils
 import it.unipi.a.rossini6.geopages.core.utils.IdGenerator
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
-import it.unipi.a.rossini6.geopages.domain.model.UserProfile
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetOrCreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.GetDiaryByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.AddDiaryPageUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.CanWritePageHereUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 class CreatePageViewModel(
     private val diaryId: String?,
     private val locationService: LocationService,
-    private val getCurrentUser: GetCurrentUserUseCase,
-    private val createLocalUser: CreateLocalUserUseCase,
+    private val getOrCreateLocalUser: GetOrCreateLocalUserUseCase,
     private val getDiaryById: GetDiaryByIdUseCase,
     private val canWritePageHere: CanWritePageHereUseCase,
     private val hasUserWrittenToday: HasUserWrittenTodayUseCase,
@@ -38,8 +39,8 @@ class CreatePageViewModel(
     private val _uiState = MutableLiveData(CreatePageUiState(diaryId = diaryId))
     val uiState: LiveData<CreatePageUiState> = _uiState
 
-    private val _pageSaved = MutableLiveData<Boolean>()
-    val pageSaved: LiveData<Boolean> = _pageSaved
+    private val _events = MutableSharedFlow<UiEvent>()
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     init {
         loadDiary()
@@ -187,7 +188,7 @@ class CreatePageViewModel(
 
                 if (wasSaved) {
                     _uiState.value = currentState().copy(isSaving = false)
-                    _pageSaved.value = true
+                    _events.emit(UiEvent.SaveCompleted)
                 } else {
                     refreshRules(
                         loadedDiary = currentDiary,
@@ -201,10 +202,6 @@ class CreatePageViewModel(
                 )
             }
         }
-    }
-
-    fun onSaveNavigationHandled() {
-        _pageSaved.value = false
     }
 
     private fun loadDiary() {
@@ -276,22 +273,6 @@ class CreatePageViewModel(
             hasUserWrittenToday = hasWrittenToday,
             errorMessage = errorMessage,
         )
-    }
-
-    private suspend fun getOrCreateLocalUser(): UserProfile {
-        val existingUser = getCurrentUser()
-        if (existingUser != null) return existingUser
-
-        val newUser = UserProfile(
-            id = IdGenerator.generateId(),
-            username = "Utente locale",
-            fullName = null,
-            birthDate = null,
-            avatarUri = null,
-            createdAt = System.currentTimeMillis(),
-        )
-        createLocalUser(newUser)
-        return newUser
     }
 
     private fun currentState(): CreatePageUiState =

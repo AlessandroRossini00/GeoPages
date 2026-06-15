@@ -20,8 +20,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
@@ -30,7 +33,9 @@ import it.unipi.a.rossini6.geopages.databinding.FragmentCreatePageBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import java.io.File
+import kotlinx.coroutines.launch
 
 class CreatePageFragment : Fragment() {
 
@@ -157,10 +162,20 @@ class CreatePageFragment : Fragment() {
                 requestBestAvailableLocation()
             }
         }
-        viewModel.pageSaved.observe(viewLifecycleOwner) { wasSaved ->
-            if (wasSaved == true) {
-                viewModel.onSaveNavigationHandled()
-                navigateBackWithGlobalLoading()
+        observeEvents()
+    }
+
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        UiEvent.SaveCompleted,
+                        UiEvent.NavigateBack -> navigateBackWithGlobalLoading()
+                        is UiEvent.ShowMessage -> showToast(event.message)
+                        else -> Unit
+                    }
+                }
             }
         }
     }
@@ -502,8 +517,7 @@ class CreatePageFragment : Fragment() {
             return CreatePageViewModel(
                 diaryId = diaryId,
                 locationService = appModule.locationService,
-                getCurrentUser = appModule.getCurrentUserUseCase,
-                createLocalUser = appModule.createLocalUserUseCase,
+                getOrCreateLocalUser = appModule.getOrCreateLocalUserUseCase,
                 getDiaryById = appModule.getDiaryByIdUseCase,
                 canWritePageHere = appModule.canWritePageHereUseCase,
                 hasUserWrittenToday = appModule.hasUserWrittenTodayUseCase,

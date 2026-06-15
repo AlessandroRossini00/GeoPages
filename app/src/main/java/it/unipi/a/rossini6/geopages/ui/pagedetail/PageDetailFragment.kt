@@ -15,13 +15,18 @@ import androidx.core.view.doOnLayout
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.databinding.FragmentPageDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
+import kotlinx.coroutines.launch
 
 class PageDetailFragment : Fragment() {
 
@@ -103,6 +108,7 @@ class PageDetailFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
         }
+        observeEvents()
     }
 
     override fun onDestroyView() {
@@ -193,6 +199,20 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        UiEvent.NavigateBack -> navigateBackWithGlobalLoading()
+                        is UiEvent.ShowMessage -> showToast(event.message)
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    }
+
     private fun updateScrollEndSpace() {
         if (_binding == null) return
 
@@ -265,9 +285,8 @@ class PageDetailFragment : Fragment() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return PageDetailViewModel(
                 pageId = pageId,
-                getCurrentUser = appModule.getCurrentUserUseCase,
+                getOrCreateLocalUser = appModule.getOrCreateLocalUserUseCase,
                 getUserProfileById = appModule.getUserProfileByIdUseCase,
-                createLocalUser = appModule.createLocalUserUseCase,
                 getDiaryPageById = appModule.getDiaryPageByIdUseCase,
                 getPageComments = appModule.getPageCommentsUseCase,
                 refreshPageComments = appModule.refreshPageCommentsUseCase,

@@ -13,8 +13,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
@@ -22,6 +25,8 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentCreateDiaryBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
+import kotlinx.coroutines.launch
 
 class CreateDiaryFragment : Fragment() {
 
@@ -82,20 +87,8 @@ class CreateDiaryFragment : Fragment() {
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
-            state.createdDiaryId?.let { diaryId ->
-                viewModel.onNavigationHandled()
-                findNavController().navigate(
-                    R.id.navigation_map,
-                    null,
-                    navOptions {
-                        popUpTo(R.id.navigation_create_diary) {
-                            inclusive = true
-                        }
-                        launchSingleTop = true
-                    },
-                )
-            }
         }
+        observeEvents()
     }
 
     override fun onDestroyView() {
@@ -133,6 +126,33 @@ class CreateDiaryFragment : Fragment() {
         if (state.errorMessage != null) {
             showToast(state.errorMessage)
         }
+    }
+
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        UiEvent.SaveCompleted -> navigateToMapAfterCreation()
+                        is UiEvent.ShowMessage -> showToast(event.message)
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    private fun navigateToMapAfterCreation() {
+        findNavController().navigate(
+            R.id.navigation_map,
+            null,
+            navOptions {
+                popUpTo(R.id.navigation_create_diary) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            },
+        )
     }
 
     private fun startCoverCapture() {
@@ -205,8 +225,7 @@ class CreateDiaryFragment : Fragment() {
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return CreateDiaryViewModel(
                 locationService = appModule.locationService,
-                getCurrentUser = appModule.getCurrentUserUseCase,
-                createLocalUser = appModule.createLocalUserUseCase,
+                getOrCreateLocalUser = appModule.getOrCreateLocalUserUseCase,
                 canCreateDiaryHere = appModule.canCreateDiaryHereUseCase,
                 createDiary = appModule.createDiaryUseCase,
             ) as T

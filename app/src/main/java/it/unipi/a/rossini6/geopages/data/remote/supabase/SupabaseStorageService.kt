@@ -39,13 +39,17 @@ class SupabaseStorageService(
             errorMessage = "Foto pagina non leggibile.",
         )
 
-    suspend fun downloadDiaryCover(coverImageUrl: String): String =
+    suspend fun downloadDiaryCover(diaryId: String, coverImageUrl: String): String =
         withContext(Dispatchers.IO) {
             if (!coverImageUrl.startsWith("http://") && !coverImageUrl.startsWith("https://")) {
                 return@withContext coverImageUrl
             }
 
-            val localImage = ImageManager.createDiaryCoverImage(context)
+            val localImage = ImageManager.localDiaryCoverImage(context, diaryId)
+            if (localImage.file.exists() && localImage.file.length() > 0L) {
+                return@withContext localImage.uri.toString()
+            }
+
             URL(coverImageUrl).openStream().use { input ->
                 FileOutputStream(localImage.file).use { output ->
                     input.copyTo(output)
@@ -54,13 +58,17 @@ class SupabaseStorageService(
             localImage.uri.toString()
         }
 
-    suspend fun downloadPageImage(imageUrl: String): String =
+    suspend fun downloadPageImage(pageId: String, imageUrl: String): String =
         withContext(Dispatchers.IO) {
             if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
                 return@withContext imageUrl
             }
 
-            val localImage = ImageManager.createPageImage(context)
+            val localImage = ImageManager.localPageImage(context, pageId)
+            if (localImage.file.exists() && localImage.file.length() > 0L) {
+                return@withContext localImage.uri.toString()
+            }
+
             URL(imageUrl).openStream().use { input ->
                 FileOutputStream(localImage.file).use { output ->
                     input.copyTo(output)

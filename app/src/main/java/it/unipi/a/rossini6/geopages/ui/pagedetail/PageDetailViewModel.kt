@@ -9,8 +9,7 @@ import it.unipi.a.rossini6.geopages.core.utils.IdGenerator
 import it.unipi.a.rossini6.geopages.domain.model.Comment
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetOrCreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByIdUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.AddCommentUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.comment.GetPageCommentsUseCase
@@ -19,16 +18,19 @@ import it.unipi.a.rossini6.geopages.domain.usecase.favorite.GetFavoritePagesUseC
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.RefreshFavoritePagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.favorite.ToggleFavoriteUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPageByIdUseCase
+import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class PageDetailViewModel(
     private val pageId: String?,
-    private val getCurrentUser: GetCurrentUserUseCase,
+    private val getOrCreateLocalUser: GetOrCreateLocalUserUseCase,
     private val getUserProfileById: GetUserProfileByIdUseCase,
-    private val createLocalUser: CreateLocalUserUseCase,
     private val getDiaryPageById: GetDiaryPageByIdUseCase,
     private val getPageComments: GetPageCommentsUseCase,
     private val refreshPageComments: RefreshPageCommentsUseCase,
@@ -44,6 +46,9 @@ class PageDetailViewModel(
 
     private val _uiState = MutableLiveData(PageDetailUiState(isLoading = true))
     val uiState: LiveData<PageDetailUiState> = _uiState
+
+    private val _events = MutableSharedFlow<UiEvent>()
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     init {
         loadPage()
@@ -86,7 +91,11 @@ class PageDetailViewModel(
             } catch (error: Exception) {
                 _uiState.value = currentState().copy(
                     isSubmitting = false,
-                    errorMessage = error.message ?: "Errore durante il salvataggio del commento.",
+                )
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        error.message ?: "Errore durante il salvataggio del commento.",
+                    ),
                 )
             }
         }
@@ -107,7 +116,11 @@ class PageDetailViewModel(
             } catch (error: Exception) {
                 _uiState.value = currentState().copy(
                     isSubmitting = false,
-                    errorMessage = error.message ?: "Errore durante l'aggiornamento dei preferiti.",
+                )
+                _events.emit(
+                    UiEvent.ShowMessage(
+                        error.message ?: "Errore durante l'aggiornamento dei preferiti.",
+                    ),
                 )
             }
         }
@@ -189,22 +202,6 @@ class PageDetailViewModel(
                 )
             }
         }
-    }
-
-    private suspend fun getOrCreateLocalUser(): UserProfile {
-        val existingUser = getCurrentUser()
-        if (existingUser != null) return existingUser
-
-        val newUser = UserProfile(
-            id = IdGenerator.generateId(),
-            username = "Utente locale",
-            fullName = null,
-            birthDate = null,
-            avatarUri = null,
-            createdAt = System.currentTimeMillis(),
-        )
-        createLocalUser(newUser)
-        return newUser
     }
 
     private suspend fun DiaryPage.toUiState(

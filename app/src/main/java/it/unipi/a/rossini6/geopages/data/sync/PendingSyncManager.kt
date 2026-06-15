@@ -1,5 +1,6 @@
 package it.unipi.a.rossini6.geopages.data.sync
 
+import android.util.Log
 import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.data.repository.RemoteDiaryRepository
 
@@ -11,51 +12,95 @@ class PendingSyncManager(
     suspend fun syncPendingData() {
         if (!ensureAuthenticatedSession()) return
 
-        syncDiaries()
-        syncPages()
-        syncComments()
-        syncFavoriteUploads()
-        syncFavoriteDeletes()
+        var hasFailure = false
+        if (!syncDiaries()) hasFailure = true
+        if (!syncPages()) hasFailure = true
+        if (!syncComments()) hasFailure = true
+        if (!syncFavoriteUploads()) hasFailure = true
+        if (!syncFavoriteDeletes()) hasFailure = true
+
+        if (hasFailure) {
+            error("Sincronizzazione parziale: alcuni elementi verranno ritentati.")
+        }
     }
 
-    private suspend fun syncDiaries() {
+    private suspend fun syncDiaries(): Boolean {
+        var didSucceed = true
         localRepository.getPendingDiaries().forEach { diary ->
-            remoteRepository.upsertDiary(diary)
-            localRepository.markDiarySynced(diary.id)
+            runCatching {
+                remoteRepository.upsertDiary(diary)
+                localRepository.markDiarySynced(diary.id)
+            }.onFailure { error ->
+                didSucceed = false
+                Log.e(TAG, "Failed to sync diary ${diary.id}", error)
+            }
         }
+        return didSucceed
     }
 
-    private suspend fun syncPages() {
+    private suspend fun syncPages(): Boolean {
+        var didSucceed = true
         localRepository.getPendingPages().forEach { page ->
-            remoteRepository.upsertPage(page)
-            localRepository.markPageSynced(page.id)
+            runCatching {
+                remoteRepository.upsertPage(page)
+                localRepository.markPageSynced(page.id)
+            }.onFailure { error ->
+                didSucceed = false
+                Log.e(TAG, "Failed to sync page ${page.id}", error)
+            }
         }
+        return didSucceed
     }
 
-    private suspend fun syncComments() {
+    private suspend fun syncComments(): Boolean {
+        var didSucceed = true
         localRepository.getPendingComments().forEach { comment ->
-            remoteRepository.upsertComment(comment)
-            localRepository.markCommentSynced(comment.id)
+            runCatching {
+                remoteRepository.upsertComment(comment)
+                localRepository.markCommentSynced(comment.id)
+            }.onFailure { error ->
+                didSucceed = false
+                Log.e(TAG, "Failed to sync comment ${comment.id}", error)
+            }
         }
+        return didSucceed
     }
 
-    private suspend fun syncFavoriteUploads() {
+    private suspend fun syncFavoriteUploads(): Boolean {
+        var didSucceed = true
         localRepository.getPendingFavoriteUploads().forEach { favorite ->
-            remoteRepository.upsertFavorite(favorite)
-            localRepository.markFavoriteSynced(favorite.id)
+            runCatching {
+                remoteRepository.upsertFavorite(favorite)
+                localRepository.markFavoriteSynced(favorite.id)
+            }.onFailure { error ->
+                didSucceed = false
+                Log.e(TAG, "Failed to sync favorite upload ${favorite.id}", error)
+            }
         }
+        return didSucceed
     }
 
-    private suspend fun syncFavoriteDeletes() {
+    private suspend fun syncFavoriteDeletes(): Boolean {
+        var didSucceed = true
         localRepository.getPendingFavoriteDeletes().forEach { favorite ->
-            remoteRepository.deleteFavorite(
-                userId = favorite.userId,
-                pageId = favorite.pageId,
-            )
-            localRepository.hardDeleteFavorite(
-                userId = favorite.userId,
-                pageId = favorite.pageId,
-            )
+            runCatching {
+                remoteRepository.deleteFavorite(
+                    userId = favorite.userId,
+                    pageId = favorite.pageId,
+                )
+                localRepository.hardDeleteFavorite(
+                    userId = favorite.userId,
+                    pageId = favorite.pageId,
+                )
+            }.onFailure { error ->
+                didSucceed = false
+                Log.e(TAG, "Failed to sync favorite delete ${favorite.id}", error)
+            }
         }
+        return didSucceed
+    }
+
+    private companion object {
+        const val TAG = "PendingSyncManager"
     }
 }
