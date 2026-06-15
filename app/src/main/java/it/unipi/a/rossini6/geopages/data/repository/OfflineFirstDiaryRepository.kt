@@ -27,9 +27,8 @@ class OfflineFirstDiaryRepository(
         localRepository.observePendingSyncCount()
 
     override suspend fun refreshDiaries() {
-        runCatching {
-            remoteRepository.getDiaries()
-        }.onSuccess { diaries ->
+        refreshBestEffort("diaries") {
+            val diaries = remoteRepository.getDiaries()
             localRepository.upsertDiariesFromRemote(diaries)
         }
     }
@@ -39,13 +38,12 @@ class OfflineFirstDiaryRepository(
         longitude: Double,
         radiusMeters: Double,
     ) {
-        runCatching {
-            remoteRepository.getNearbyDiaries(
+        refreshBestEffort("nearby diaries") {
+            val diaries = remoteRepository.getNearbyDiaries(
                 latitude = latitude,
                 longitude = longitude,
                 radiusMeters = radiusMeters,
             )
-        }.onSuccess { diaries ->
             localRepository.upsertDiariesFromRemote(diaries)
         }
     }
@@ -76,9 +74,8 @@ class OfflineFirstDiaryRepository(
         localRepository.getDiaryPages(diaryId)
 
     override suspend fun refreshDiaryPages(diaryId: String) {
-        runCatching {
-            remoteRepository.getDiaryPages(diaryId)
-        }.onSuccess { pages ->
+        refreshBestEffort("pages for diary $diaryId") {
+            val pages = remoteRepository.getDiaryPages(diaryId)
             localRepository.upsertDiaryPagesFromRemote(pages)
         }
     }
@@ -120,13 +117,9 @@ class OfflineFirstDiaryRepository(
         localRepository.getPageComments(pageId)
 
     override suspend fun refreshPageComments(pageId: String) {
-        runCatching {
-            remoteRepository.getPageComments(pageId)
-        }.onSuccess { comments ->
+        refreshBestEffort("comments for page $pageId") {
+            val comments = remoteRepository.getPageComments(pageId)
             localRepository.upsertCommentsFromRemote(comments)
-        }.onFailure { error ->
-            Log.e(TAG, "Failed to refresh comments for page $pageId", error)
-            throw error
         }
     }
 
@@ -171,13 +164,20 @@ class OfflineFirstDiaryRepository(
         localRepository.getFavoritePages(userId)
 
     override suspend fun refreshFavoritePages(userId: String) {
-        runCatching {
-            remoteRepository.getFavorites(userId)
-        }.onSuccess { favorites: List<Favorite> ->
+        refreshBestEffort("favorites for user $userId") {
+            val favorites = remoteRepository.getFavorites(userId)
             localRepository.replaceSyncedFavoritesFromRemote(
                 userId = userId,
                 favorites = favorites,
             )
+        }
+    }
+
+    private suspend fun refreshBestEffort(label: String, block: suspend () -> Unit) {
+        runCatching {
+            block()
+        }.onFailure { error ->
+            Log.w(TAG, "Background refresh failed: $label", error)
         }
     }
 

@@ -1,12 +1,23 @@
 package it.unipi.a.rossini6.geopages.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "diary_pages",
+    foreignKeys = [
+        ForeignKey(
+            entity = DiaryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["diaryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
     indices = [
+        Index(value = ["diaryId"]),
+        Index(value = ["authorId"]),
         Index(value = ["diaryId", "authorId", "pageDate"], unique = true),
     ],
 )
