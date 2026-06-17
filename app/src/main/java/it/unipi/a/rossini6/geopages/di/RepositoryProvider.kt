@@ -2,6 +2,7 @@ package it.unipi.a.rossini6.geopages.di
 
 import android.content.Context
 import it.unipi.a.rossini6.geopages.data.local.AppDatabase
+import it.unipi.a.rossini6.geopages.data.local.cache.CurrentUserStore
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseAuthService
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseCommentService
@@ -35,8 +36,15 @@ class RepositoryProvider(
         LocalAuthRepository()
     }
 
+    private val currentUserStore: CurrentUserStore by lazy {
+        CurrentUserStore(applicationContext)
+    }
+
     private val localProfileRepository: LocalProfileRepository by lazy {
-        LocalProfileRepository(database.userProfileDao())
+        LocalProfileRepository(
+            userProfileDao = database.userProfileDao(),
+            currentUserStore = currentUserStore,
+        )
     }
 
     private val supabaseStorageService: SupabaseStorageService? by lazy {

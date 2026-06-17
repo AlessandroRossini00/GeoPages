@@ -266,7 +266,7 @@ class CreatePageViewModel(
             diaryId = loadedDiary.id,
             diaryTitle = loadedDiary.address ?: "Diario del luogo",
             positionText = "%.5f, %.5f".format(loadedDiary.latitude, loadedDiary.longitude),
-            distanceText = formatDistance(distanceMeters, location.accuracyMeters),
+            distanceText = formatDistance(distanceMeters),
             isLoading = false,
             isSaving = false,
             canWritePageHere = canWrite,
@@ -287,14 +287,11 @@ class CreatePageViewModel(
         )
     }
 
-    private fun formatDistance(distanceMeters: Double, accuracyMeters: Float?): String {
-        val distanceText = if (distanceMeters < 1000) {
+    private fun formatDistance(distanceMeters: Double): String =
+        if (distanceMeters < 1000) {
             "${distanceMeters.toInt()} m da te"
         } else {
             "%.1f km da te".format(distanceMeters / 1000)
         }
-        val accuracyText = accuracyMeters?.let { "accuratezza circa ${it.toInt()} m" } ?: "accuratezza n.d."
-        return "$distanceText ($accuracyText)"
-    }
 
 }

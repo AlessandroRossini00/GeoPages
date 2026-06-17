@@ -29,11 +29,15 @@ class RemoteProfileRepository(
         val remoteProfile = getRemoteProfileByIdOrNull(remoteUser.id)
         if (remoteProfile != null) {
             localProfileRepository.saveProfile(remoteProfile)
+            localProfileRepository.setCurrentUser(remoteProfile.id)
             return remoteProfile
         }
 
         val localRemoteProfile = localProfileRepository.getById(remoteUser.id)
-        if (localRemoteProfile != null) return localRemoteProfile
+        if (localRemoteProfile != null) {
+            localProfileRepository.setCurrentUser(localRemoteProfile.id)
+            return localRemoteProfile
+        }
 
         val draftProfile = UserProfile(
             id = remoteUser.id,
@@ -48,6 +52,7 @@ class RemoteProfileRepository(
             createdAt = System.currentTimeMillis(),
         )
         localProfileRepository.saveProfile(draftProfile)
+        localProfileRepository.setCurrentUser(draftProfile.id)
         return draftProfile
     }
 
@@ -62,6 +67,7 @@ class RemoteProfileRepository(
 
     override suspend fun saveProfile(userProfile: UserProfile) {
         localProfileRepository.saveProfile(userProfile)
+        localProfileRepository.setCurrentUser(userProfile.id)
         val remoteProfile = userProfile.avatarUri
             ?.let { avatarUri ->
                 userProfile.copy(
@@ -73,6 +79,7 @@ class RemoteProfileRepository(
             }
             ?: userProfile
         localProfileRepository.saveProfile(remoteProfile)
+        localProfileRepository.setCurrentUser(remoteProfile.id)
         authService.upsertProfile(remoteProfile.toDto())
     }
 

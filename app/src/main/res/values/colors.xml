@@ -7,4 +7,25 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="md_primary">#FF6750A4</color>
+    <color name="md_on_primary">#FFFFFFFF</color>
+    <color name="md_primary_container">#FFEADDFF</color>
+    <color name="md_on_primary_container">#FF21005D</color>
+    <color name="md_secondary">#FF625B71</color>
+    <color name="md_on_secondary">#FFFFFFFF</color>
+    <color name="md_background">#FFFFFBFE</color>
+    <color name="md_on_background">#FF1C1B1F</color>
+    <color name="md_surface">#FFFFFBFE</color>
+    <color name="md_on_surface">#FF1C1B1F</color>
+    <color name="md_surface_variant">#FFE7E0EC</color>
+    <color name="md_on_surface_variant">#FF49454F</color>
+    <color name="md_outline">#FF79747E</color>
+    <color name="chip_info_bg">#FFE3F2FD</color>
+    <color name="chip_info_text">#FF1565C0</color>
+    <color name="chip_audio_bg">#FFFFF3E0</color>
+    <color name="chip_audio_text">#FFE65100</color>
+    <color name="chip_comment_bg">#FFE8F5E9</color>
+    <color name="chip_comment_text">#FF2E7D32</color>
+    <color name="chip_warning_bg">#FFFFEBEE</color>
+    <color name="chip_warning_text">#FFC62828</color>
 </resources>

@@ -32,6 +32,7 @@ class CreateDiaryFragment : Fragment() {
 
     private var _binding: FragmentCreateDiaryBinding? = null
     private val binding get() = _binding!!
+    private var selectedCoverImageUri: String? = null
 
     private val viewModel: CreateDiaryViewModel by viewModels {
         CreateDiaryViewModelFactory(appModule)
@@ -78,9 +79,16 @@ class CreateDiaryFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.createDiaryCoverImage.setImageResource(R.drawable.ic_map_24)
-        binding.createDiaryButton.setOnClickListener {
+        binding.createDiaryPhotoButton.setOnClickListener {
             startCoverCapture()
+        }
+        binding.createDiaryButton.setOnClickListener {
+            val coverImageUri = selectedCoverImageUri
+            if (coverImageUri == null) {
+                showToast(getString(R.string.create_diary_cover_required))
+            } else {
+                viewModel.createDiaryWithCover(coverImageUri)
+            }
         }
         requestCurrentLocation()
         observeCameraResult()
@@ -108,19 +116,35 @@ class CreateDiaryFragment : Fragment() {
             .observe(viewLifecycleOwner) { imageUri ->
                 savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
                 savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
+                selectedCoverImageUri = imageUri
                 showCoverImage(imageUri)
-                viewModel.createDiaryWithCover(imageUri)
+                viewModel.uiState.value?.let(::renderState)
             }
     }
 
     private fun renderState(state: CreateDiaryUiState) {
-        binding.createDiaryProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.createDiaryLoadingOverlay.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.createDiaryScroll.visibility = if (state.isLoading) View.GONE else View.VISIBLE
+        binding.createDiaryActionBar.visibility = if (state.isLoading) View.GONE else View.VISIBLE
+        val hasCoverImage = !selectedCoverImageUri.isNullOrBlank()
+        binding.createDiaryPhotoButton.isEnabled = !state.isLoading
         binding.createDiaryButton.isEnabled = !state.isLoading && state.canCreateDiaryHere == true
         binding.createDiaryPosition.text = state.positionText
-        binding.createDiaryAvailability.text = when (state.canCreateDiaryHere) {
-            true -> getString(R.string.create_diary_available)
-            false -> getString(R.string.create_diary_too_close)
-            null -> getString(R.string.create_diary_checking)
+        binding.createDiaryAvailability.text = when {
+            state.canCreateDiaryHere == true && !hasCoverImage -> getString(R.string.create_diary_cover_required)
+            state.canCreateDiaryHere == true -> getString(R.string.create_diary_available)
+            state.canCreateDiaryHere == false -> getString(R.string.create_diary_too_close)
+            else -> getString(R.string.create_diary_checking)
+        }
+        binding.createDiaryAvailability.setTextColor(
+            when (state.canCreateDiaryHere) {
+                false -> ContextCompat.getColor(requireContext(), android.R.color.holo_orange_dark)
+                else -> ContextCompat.getColor(requireContext(), R.color.purple_700)
+            },
+        )
+        binding.createDiaryButton.text = when {
+            state.isLoading -> getString(R.string.create_diary_loading)
+            else -> getString(R.string.create_diary_submit_button)
         }
 
         if (state.errorMessage != null) {
@@ -205,6 +229,7 @@ class CreateDiaryFragment : Fragment() {
     }
 
     private fun showCoverImage(imageUri: String) {
+        _binding?.createDiaryCoverPreviewCard?.visibility = View.VISIBLE
         _binding?.createDiaryCoverImage?.apply {
             setPadding(0, 0, 0, 0)
             scaleType = ImageView.ScaleType.CENTER_CROP

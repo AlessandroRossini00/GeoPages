@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingHorizontal="@dimen/activity_horizontal_margin"
+    android:background="?attr/colorSurface"
     tools:context=".ui.diarydetail.DiaryDetailFragment">
 
     <ProgressBar
@@ -23,7 +23,8 @@
         android:layout_height="0dp"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:paddingBottom="92dp"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
+        android:paddingBottom="104dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -40,71 +41,41 @@
                 android:id="@+id/diary_detail_content"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardBackgroundColor="#FFFFFFFF"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="1dp"
-                app:strokeColor="#FFE7E9EC"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/md_surface"
+                app:cardCornerRadius="24dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/md_outline"
                 app:strokeWidth="1dp">
 
-                <LinearLayout
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:layout_height="@dimen/diary_cover_detail_height">
 
                     <ImageView
                         android:id="@+id/diary_cover_image"
                         android:layout_width="match_parent"
-                        android:layout_height="220dp"
+                        android:layout_height="match_parent"
                         android:background="@drawable/bg_diary_cover_rounded"
                         android:contentDescription="@string/diary_detail_cover_image"
                         android:scaleType="centerCrop"
                         android:src="@drawable/ic_map_24" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/diary_detail_position"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="16dp">
+                        android:layout_gravity="bottom|start"
+                        android:layout_margin="14dp"
+                        android:background="@drawable/bg_diary_distance_chip"
+                        android:elevation="2dp"
+                        android:paddingHorizontal="14dp"
+                        android:paddingVertical="9dp"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        android:textColor="@color/md_on_surface"
+                        tools:text="4 m da te" />
 
-                        <TextView
-                            android:id="@+id/diary_detail_title"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="?attr/textAppearanceHeadline6"
-                            android:textColor="#FF202124"
-                            tools:text="Diario del luogo" />
-
-                        <TextView
-                            android:id="@+id/diary_detail_position"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:textAppearance="?attr/textAppearanceBody2"
-                            android:textColor="#FF5F6368"
-                            tools:text="43.71600, 10.40170" />
-
-                        <TextView
-                            android:id="@+id/diary_detail_created_by"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:textAppearance="?attr/textAppearanceCaption"
-                            android:textColor="#FF5F6368"
-                            tools:text="Creato da local-user" />
-
-                        <TextView
-                            android:id="@+id/diary_detail_created_at"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:textAppearance="?attr/textAppearanceCaption"
-                            android:textColor="#FF5F6368"
-                            tools:text="Creato il 29/05/2026 12:00" />
-
-                    </LinearLayout>
-
-                </LinearLayout>
+                </FrameLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
@@ -112,17 +83,22 @@
                 android:id="@+id/diary_pages_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="22dp"
                 android:text="@string/diary_detail_pages_title"
                 android:textAppearance="?attr/textAppearanceSubtitle1"
-                android:textColor="#FF202124" />
+                android:textColor="@color/md_on_surface" />
 
             <TextView
                 android:id="@+id/diary_detail_message"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:background="@drawable/bg_material_field"
                 android:gravity="center"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="22dp"
+                android:textAppearance="?attr/textAppearanceBody2"
+                android:textColor="@color/md_on_surface_variant"
                 android:text="@string/diary_detail_empty_pages"
                 android:visibility="gone" />
 
@@ -130,7 +106,7 @@
                 android:id="@+id/diary_pages_recycler"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="false"
                 android:overScrollMode="never"
@@ -148,8 +124,9 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@android:color/transparent"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
         android:paddingTop="6dp"
-        android:paddingBottom="12dp"
+        android:paddingBottom="16dp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -159,16 +136,16 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/diary_detail_create_page_button"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="56dp"
             android:text="@string/fab_create_page"
             android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            app:backgroundTint="#FF6200EE"
-            app:cornerRadius="16dp"
+            android:textColor="@color/md_on_primary"
+            app:backgroundTint="@color/md_primary"
+            app:cornerRadius="18dp"
             app:icon="@drawable/ic_note_add_24"
             app:iconGravity="textStart"
             app:iconPadding="8dp"
-            app:iconTint="#FFFFFFFF" />
+            app:iconTint="@color/md_on_primary" />
 
     </FrameLayout>
 

@@ -52,7 +52,9 @@ class SupabaseAuthService(
         client.auth.signInWith(
             provider = OAuthProvider("google"),
             redirectUrl = SupabaseClientProvider.AUTH_DEEPLINK_URL,
-        )
+        ) {
+            queryParams["prompt"] = "select_account"
+        }
     }
 
     suspend fun signOut() {

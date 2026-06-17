@@ -85,6 +85,8 @@ class PageDetailFragment : Fragment() {
         }
         binding.pageCommentInput.setOnFocusChangeListener { _, hasFocus ->
             setKeyboardDismissOverlaysVisible(hasFocus)
+            setCommentButtonAboveInput(hasFocus)
+            binding.root.post { updateScrollEndSpace() }
         }
         binding.pageKeyboardTopDismissOverlay.setOnClickListener {
             hideKeyboard()
@@ -269,6 +271,24 @@ class PageDetailFragment : Fragment() {
         val visibility = if (isVisible) View.VISIBLE else View.GONE
         binding.pageKeyboardTopDismissOverlay.visibility = visibility
         binding.pageKeyboardBottomDismissOverlay.visibility = visibility
+    }
+
+    private fun setCommentButtonAboveInput(shouldMoveAbove: Boolean) {
+        val parent = binding.pageCommentInputContent
+        val button = binding.pageAddCommentButton
+        val desiredIndex = if (shouldMoveAbove) 0 else parent.childCount - 1
+        val currentIndex = parent.indexOfChild(button)
+        if (currentIndex == desiredIndex || currentIndex == -1) return
+
+        parent.removeView(button)
+        parent.addView(button, desiredIndex)
+
+        (button.layoutParams as? ViewGroup.MarginLayoutParams)?.let { layoutParams ->
+            val spacing = (6 * resources.displayMetrics.density).toInt()
+            layoutParams.topMargin = if (shouldMoveAbove) 0 else spacing
+            layoutParams.bottomMargin = if (shouldMoveAbove) spacing else 0
+            button.layoutParams = layoutParams
+        }
     }
 
     private fun showToast(message: String) {

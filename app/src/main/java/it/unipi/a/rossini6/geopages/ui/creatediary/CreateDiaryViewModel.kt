@@ -41,7 +41,6 @@ class CreateDiaryViewModel(
                 is LocationResult.Success -> {
                     currentLocation = result.location
                     checkCreationAvailability(result.location)
-                    createDiaryIfReady()
                 }
 
                 LocationResult.PermissionMissing -> showLocationError(

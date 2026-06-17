@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingHorizontal="@dimen/activity_horizontal_margin"
+    android:background="?attr/colorSurface"
     tools:context=".ui.createpage.CreatePageFragment">
 
     <androidx.core.widget.NestedScrollView
@@ -13,7 +13,8 @@
         android:layout_height="0dp"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:paddingBottom="92dp"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
+        android:paddingBottom="104dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -24,86 +25,54 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/create_page_info_card"
+            <TextView
+                android:id="@+id/create_page_availability"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardBackgroundColor="#FFFFFFFF"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="1dp"
-                app:strokeColor="#FFE7E9EC"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/create_page_diary_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textAppearance="?attr/textAppearanceSubtitle1"
-                        android:textColor="#FF202124"
-                        tools:text="Diario del luogo" />
-
-                    <TextView
-                        android:id="@+id/create_page_position"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textAppearance="?attr/textAppearanceBody2"
-                        android:textColor="#FF5F6368"
-                        tools:text="43.72280, 10.40170" />
-
-                    <TextView
-                        android:id="@+id/create_page_availability"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_page_image_chip"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="8dp"
-                        android:textAppearance="?attr/textAppearanceBody2"
-                        android:textColor="#FF1565C0"
-                        tools:text="@string/create_page_available" />
-
-                </LinearLayout>
-
-            </com.google.android.material.card.MaterialCardView>
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_page_image_chip"
+                android:gravity="center_vertical"
+                android:minHeight="44dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:textAppearance="?attr/textAppearanceBody2"
+                android:textColor="@color/chip_info_text"
+                tools:text="@string/create_page_available" />
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/create_page_editor_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFFFF"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="1dp"
-                app:strokeColor="#FFE7E9EC"
+                app:cardBackgroundColor="@color/white"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/md_outline"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:paddingHorizontal="18dp"
+                    android:paddingTop="18dp"
+                    android:paddingBottom="16dp">
 
                     <EditText
                         android:id="@+id/create_page_text"
                         android:layout_width="match_parent"
-                        android:layout_height="220dp"
+                        android:layout_height="188dp"
                         android:background="@android:color/transparent"
                         android:gravity="top|start"
                         android:hint="@string/create_page_text_hint"
                         android:imeOptions="actionDone"
                         android:inputType="textMultiLine|textCapSentences"
+                        android:backgroundTint="@android:color/transparent"
                         android:padding="0dp"
-                        android:textColor="#FF202124"
-                        android:textColorHint="#FF8A8D91"
-                        android:textSize="16sp" />
+                        android:textColor="@color/md_on_surface"
+                        android:textColorHint="@color/md_on_surface_variant"
+                        android:textCursorDrawable="@null"
+                        android:textSize="17sp" />
 
                     <TextView
                         android:id="@+id/create_page_text_helper"
@@ -112,7 +81,7 @@
                         android:layout_marginTop="10dp"
                         android:text="@string/create_page_text_required"
                         android:textAppearance="?attr/textAppearanceCaption"
-                        android:textColor="#FFC2410C"
+                        android:textColor="@color/chip_warning_text"
                         android:visibility="gone" />
 
                 </LinearLayout>
@@ -123,42 +92,42 @@
                 android:id="@+id/create_page_media_actions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="16dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/create_page_photo_button"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="56dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:text="@string/create_page_photo_button"
                     android:textAllCaps="false"
-                    android:textColor="#FF1565C0"
-                    app:cornerRadius="14dp"
+                    android:textColor="@color/chip_info_text"
+                    app:cornerRadius="18dp"
                     app:icon="@drawable/ic_photo_20"
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
-                    app:iconTint="#FF1565C0"
-                    app:strokeColor="#FF90CAF9" />
+                    app:iconTint="@color/chip_info_text"
+                    app:strokeColor="@color/chip_info_text" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/create_page_audio_button"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="48dp"
+                    android:layout_height="56dp"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
                     android:text="@string/create_page_audio_record"
                     android:textAllCaps="false"
-                    android:textColor="#FFE65100"
-                    app:cornerRadius="14dp"
+                    android:textColor="@color/chip_audio_text"
+                    app:cornerRadius="18dp"
                     app:icon="@drawable/ic_mic_20"
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
-                    app:iconTint="#FFE65100"
-                    app:strokeColor="#FFFFCC80" />
+                    app:iconTint="@color/chip_audio_text"
+                    app:strokeColor="@color/chip_audio_text" />
 
             </LinearLayout>
 
@@ -166,17 +135,19 @@
                 android:id="@+id/create_page_photo_preview_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="16dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="#FFECEFF1"
-                app:cardCornerRadius="16dp"
+                app:cardBackgroundColor="@color/md_surface_variant"
+                app:cardCornerRadius="20dp"
                 app:cardElevation="0dp"
+                app:strokeColor="@color/md_outline"
+                app:strokeWidth="1dp"
                 tools:visibility="visible">
 
                 <ImageView
                     android:id="@+id/create_page_photo_preview"
                     android:layout_width="match_parent"
-                    android:layout_height="190dp"
+                    android:layout_height="@dimen/page_photo_preview_height"
                     android:contentDescription="@string/create_page_photo_preview"
                     android:scaleType="centerCrop"
                     tools:src="@drawable/ic_map_24" />
@@ -189,11 +160,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:background="@drawable/bg_page_audio_chip"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="8dp"
+                android:gravity="center_vertical"
+                android:minHeight="42dp"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="9dp"
                 android:text="@string/create_page_audio_empty"
                 android:textAppearance="?attr/textAppearanceCaption"
-                android:textColor="#FFE65100" />
+                android:textColor="@color/chip_audio_text" />
 
             <LinearLayout
                 android:id="@+id/create_page_audio_review_actions"
@@ -208,16 +181,16 @@
                     android:id="@+id/create_page_play_audio_button"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:text="@string/create_page_audio_play"
                     android:textAllCaps="false"
-                    android:textColor="#FFE65100"
-                    app:cornerRadius="14dp"
+                    android:textColor="@color/chip_audio_text"
+                    app:cornerRadius="16dp"
                     app:icon="@drawable/ic_mic_20"
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
-                    app:iconTint="#FFE65100"
-                    app:strokeColor="#FFFFCC80" />
+                    app:iconTint="@color/chip_audio_text"
+                    app:strokeColor="@color/chip_audio_text" />
 
             </LinearLayout>
 
@@ -230,8 +203,9 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@android:color/transparent"
-        android:paddingTop="6dp"
-        android:paddingBottom="12dp"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
+        android:paddingTop="8dp"
+        android:paddingBottom="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -239,16 +213,16 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/create_page_save_button"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="56dp"
             android:text="@string/create_page_save_button"
             android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            app:backgroundTint="#FF6200EE"
-            app:cornerRadius="16dp"
+            android:textColor="@color/md_on_primary"
+            app:backgroundTint="@color/md_primary"
+            app:cornerRadius="18dp"
             app:icon="@drawable/ic_note_add_24"
             app:iconGravity="textStart"
             app:iconPadding="8dp"
-            app:iconTint="#FFFFFFFF" />
+            app:iconTint="@color/md_on_primary" />
 
     </FrameLayout>
 

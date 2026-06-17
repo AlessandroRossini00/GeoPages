@@ -10,7 +10,9 @@ class PendingSyncManager(
     private val ensureAuthenticatedSession: suspend () -> Boolean = { true },
 ) {
     suspend fun syncPendingData() {
-        if (!ensureAuthenticatedSession()) return
+        if (!ensureAuthenticatedSession()) {
+            error("Sessione Supabase non disponibile: sincronizzazione rimandata.")
+        }
 
         var hasFailure = false
         if (!syncDiaries()) hasFailure = true

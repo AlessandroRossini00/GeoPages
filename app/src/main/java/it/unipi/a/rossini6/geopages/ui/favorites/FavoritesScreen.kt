@@ -28,22 +28,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.unipi.a.rossini6.geopages.R
-
-private val ScreenBackground = Color(0xFFF8FAFC)
-private val CardBorder = Color(0xFFE7E9EC)
-private val PrimaryText = Color(0xFF303134)
-private val SecondaryText = Color(0xFF5F6368)
-private val FavoriteTint = Color(0xFF6200EE)
-private val PhotoChipBackground = Color(0xFFE3F2FD)
-private val PhotoChipText = Color(0xFF1565C0)
-private val AudioChipBackground = Color(0xFFFFF3E0)
-private val AudioChipText = Color(0xFFE65100)
 
 @Composable
 fun FavoritesScreen(
@@ -53,9 +44,12 @@ fun FavoritesScreen(
     onPageClick: (String) -> Unit,
 ) {
     MaterialTheme {
+        val screenBackground = colorResource(id = R.color.md_surface)
+        val primaryText = colorResource(id = R.color.md_on_surface)
+
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = ScreenBackground,
+            color = screenBackground,
         ) {
             Column(
                 modifier = Modifier
@@ -65,7 +59,7 @@ fun FavoritesScreen(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = PrimaryText,
+                    color = primaryText,
                     fontWeight = FontWeight.SemiBold,
                 )
 
@@ -87,6 +81,10 @@ private fun FavoritesContent(
     emptyMessage: String,
     onPageClick: (String) -> Unit,
 ) {
+    val cardBorder = colorResource(id = R.color.md_outline)
+    val surface = colorResource(id = R.color.md_surface)
+    val secondaryText = colorResource(id = R.color.md_on_surface_variant)
+
     when {
         state.isLoading -> {
             Box(
@@ -105,9 +103,9 @@ private fun FavoritesContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Surface(
-                    color = Color.White,
+                    color = surface,
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, CardBorder),
+                    border = BorderStroke(1.dp, cardBorder),
                     tonalElevation = 0.dp,
                     shadowElevation = 1.dp,
                 ) {
@@ -115,7 +113,7 @@ private fun FavoritesContent(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                         text = state.errorMessage ?: emptyMessage,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = SecondaryText,
+                        color = secondaryText,
                     )
                 }
             }
@@ -146,17 +144,26 @@ private fun FavoritePageCard(
     page: FavoritePageUiModel,
     onClick: () -> Unit,
 ) {
+    val cardBorder = colorResource(id = R.color.md_outline)
+    val cardSurface = colorResource(id = R.color.white)
+    val primaryText = colorResource(id = R.color.md_on_surface)
+    val secondaryText = colorResource(id = R.color.md_on_surface_variant)
+    val mediaInfoBackground = colorResource(id = R.color.chip_info_bg)
+    val mediaInfoText = colorResource(id = R.color.chip_info_text)
+    val mediaAudioBackground = colorResource(id = R.color.chip_audio_bg)
+    val mediaAudioText = colorResource(id = R.color.chip_audio_text)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, CardBorder),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = cardSurface),
+        border = BorderStroke(1.dp, cardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -165,44 +172,36 @@ private fun FavoritePageCard(
                 Text(
                     modifier = Modifier.weight(1f),
                     text = page.dateText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PrimaryText,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = primaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                Icon(
-                    modifier = Modifier.size(22.dp),
-                    painter = painterResource(id = R.drawable.ic_favorite_24),
-                    contentDescription = stringResource(id = R.string.diary_detail_page_favorite),
-                    tint = FavoriteTint,
-                )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Text(
                 text = page.authorText,
                 style = MaterialTheme.typography.bodySmall,
-                color = SecondaryText,
+                color = secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Text(
                 text = page.previewText,
                 style = MaterialTheme.typography.bodyLarge,
-                color = PrimaryText,
-                maxLines = 4,
+                color = primaryText,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
             if (page.hasImage || page.hasAudio) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,8 +211,8 @@ private fun FavoritePageCard(
                         MediaChip(
                             text = stringResource(id = R.string.diary_detail_image_placeholder),
                             iconRes = R.drawable.ic_photo_20,
-                            backgroundColor = PhotoChipBackground,
-                            contentColor = PhotoChipText,
+                            backgroundColor = mediaInfoBackground,
+                            contentColor = mediaInfoText,
                         )
                     }
 
@@ -221,8 +220,8 @@ private fun FavoritePageCard(
                         MediaChip(
                             text = stringResource(id = R.string.diary_detail_audio_placeholder),
                             iconRes = R.drawable.ic_mic_20,
-                            backgroundColor = AudioChipBackground,
-                            contentColor = AudioChipText,
+                            backgroundColor = mediaAudioBackground,
+                            contentColor = mediaAudioText,
                         )
                     }
                 }

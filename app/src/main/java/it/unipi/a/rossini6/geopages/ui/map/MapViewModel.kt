@@ -7,11 +7,19 @@ import androidx.lifecycle.viewModelScope
 import it.unipi.a.rossini6.geopages.core.constants.AppConstants
 import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
+import it.unipi.a.rossini6.geopages.core.utils.IdGenerator
+import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetOrCreateLocalUserUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.CanCreateDiaryHereUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.diary.CreateDiaryUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.diary.RefreshDiariesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
 import it.unipi.a.rossini6.geopages.ui.common.toUiModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -19,6 +27,9 @@ import kotlinx.coroutines.launch
 class MapViewModel(
     diaryRepository: DiaryRepository,
     private val refreshDiaries: RefreshDiariesUseCase,
+    private val getOrCreateLocalUser: GetOrCreateLocalUserUseCase,
+    private val canCreateDiaryHere: CanCreateDiaryHereUseCase,
+    private val createDiary: CreateDiaryUseCase,
     observeSyncStatus: ObserveSyncStatusUseCase,
 ) : ViewModel() {
     private val userLocation = MutableStateFlow<UserLocation?>(null)
@@ -27,6 +38,8 @@ class MapViewModel(
     private var lastRefreshLocation: UserLocation? = null
     var hasCompletedInitialMapLoad: Boolean = false
         private set
+    private val _events = MutableSharedFlow<MapUiEvent>()
+    val events: SharedFlow<MapUiEvent> = _events.asSharedFlow()
 
     val uiState: LiveData<MapUiState> = combine(
         diaryRepository.getDiaries(),
@@ -101,6 +114,75 @@ class MapViewModel(
         hasCompletedInitialMapLoad = true
     }
 
+    fun onCreateDiaryClicked() {
+        val location = userLocation.value
+        if (location == null) {
+            emitMessage("Posizione non disponibile. Attendi il GPS e riprova.")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                if (ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST ||
+                    canCreateDiaryHere(location.latitude, location.longitude)
+                ) {
+                    _events.emit(MapUiEvent.OpenDiaryCoverCamera)
+                } else {
+                    _events.emit(MapUiEvent.ShowDiaryTooCloseDialog(DIARY_TOO_CLOSE_MESSAGE))
+                }
+            } catch (error: Exception) {
+                _events.emit(
+                    MapUiEvent.ShowMessage(
+                        error.message ?: "Errore durante il controllo della posizione.",
+                    ),
+                )
+            }
+        }
+    }
+
+    fun createDiaryFromCover(coverImageUri: String) {
+        val location = userLocation.value
+        if (location == null) {
+            emitMessage("Posizione non disponibile. Attendi il GPS e riprova.")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                if (!ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST &&
+                    !canCreateDiaryHere(location.latitude, location.longitude)
+                ) {
+                    _events.emit(MapUiEvent.ShowDiaryTooCloseDialog(DIARY_TOO_CLOSE_MESSAGE))
+                    return@launch
+                }
+
+                val user = getOrCreateLocalUser()
+                val wasCreated = createDiary(
+                    Diary(
+                        id = IdGenerator.generateId(),
+                        createdBy = user.id,
+                        coverImageUri = coverImageUri,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        address = null,
+                        createdAt = System.currentTimeMillis(),
+                    ),
+                )
+                if (wasCreated) {
+                    _events.emit(MapUiEvent.ShowMessage("Diario creato."))
+                } else {
+                    _events.emit(MapUiEvent.ShowMessage("Non e stato possibile creare il diario."))
+                }
+            } catch (error: Exception) {
+                _events.emit(
+                    MapUiEvent.ShowMessage(
+                        error.message ?: "Errore durante la creazione del diario.",
+                    ),
+                )
+            }
+        }
+    }
+
     private fun refreshRemoteDiaries(location: UserLocation) {
         if (isRefreshing.value) return
 
@@ -121,6 +203,12 @@ class MapViewModel(
         }
     }
 
+    private fun emitMessage(message: String) {
+        viewModelScope.launch {
+            _events.emit(MapUiEvent.ShowMessage(message))
+        }
+    }
+
     private fun formatDistance(distanceMeters: Double): String =
         if (distanceMeters < 1000) {
             "${distanceMeters.toInt()} m da te"
@@ -130,5 +218,7 @@ class MapViewModel(
 
     private companion object {
         const val MIN_REFRESH_DISTANCE_METERS = 100.0
+        const val DIARY_TOO_CLOSE_MESSAGE = "Esiste gia un diario troppo vicino a questa posizione."
+        const val ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST = false
     }
 }

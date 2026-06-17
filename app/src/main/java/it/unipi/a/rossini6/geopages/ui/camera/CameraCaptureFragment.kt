@@ -2,6 +2,7 @@ package it.unipi.a.rossini6.geopages.ui.camera
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -33,12 +34,14 @@ class CameraCaptureFragment : Fragment() {
      * la camera parte e riusarlo quando l'utente preme il pulsante di scatto.
      */
     private var imageCapture: ImageCapture? = null
+    private var lensFacing = CameraSelector.LENS_FACING_BACK
 
     /*
      * Questo riferimento serve solo a ripulire il file se lo scatto fallisce.
      * Il file viene creato prima dello scatto, poi CameraX ci scrive dentro il JPEG.
      */
     private var pendingImage: ImageManager.LocalImage? = null
+    private var capturedImage: ImageManager.LocalImage? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -58,6 +61,15 @@ class CameraCaptureFragment : Fragment() {
         binding.cameraCaptureButton.setOnClickListener {
             takePhoto()
         }
+        binding.cameraSwitchButton.setOnClickListener {
+            switchCamera()
+        }
+        binding.cameraRetakeButton.setOnClickListener {
+            retakePhoto()
+        }
+        binding.cameraConfirmButton.setOnClickListener {
+            confirmPhoto()
+        }
 
         if (hasCameraPermission()) {
             startCamera()
@@ -69,7 +81,9 @@ class CameraCaptureFragment : Fragment() {
 
     override fun onDestroyView() {
         pendingImage?.let { image -> ImageManager.deleteImageIfEmpty(image.file) }
+        capturedImage?.file?.delete()
         pendingImage = null
+        capturedImage = null
         _binding = null
         super.onDestroyView()
     }
@@ -111,24 +125,43 @@ class CameraCaptureFragment : Fragment() {
                     .build()
 
                 try {
-                    /*
-                     * Prima togliamo eventuali use case vecchi, poi associamo
-                     * preview e scatto alla fotocamera posteriore.
-                     */
+                    val cameraSelector = CameraSelector.Builder()
+                        .requireLensFacing(lensFacing)
+                        .build()
+
                     cameraProvider.unbindAll()
                     cameraProvider.bindToLifecycle(
                         viewLifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        cameraSelector,
                         preview,
                         imageCapture,
                     )
                 } catch (_: Exception) {
-                    showToast(getString(R.string.camera_unavailable))
-                    findNavController().popBackStack()
+                    handleCameraStartFailure()
                 }
             },
             ContextCompat.getMainExecutor(requireContext()),
         )
+    }
+
+    private fun switchCamera() {
+        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+            CameraSelector.LENS_FACING_FRONT
+        } else {
+            CameraSelector.LENS_FACING_BACK
+        }
+        startCamera()
+    }
+
+    private fun handleCameraStartFailure() {
+        if (lensFacing == CameraSelector.LENS_FACING_FRONT) {
+            lensFacing = CameraSelector.LENS_FACING_BACK
+            showToast(getString(R.string.camera_front_unavailable))
+            startCamera()
+        } else {
+            showToast(getString(R.string.camera_unavailable))
+            findNavController().popBackStack()
+        }
     }
 
     private fun takePhoto() {
@@ -154,7 +187,7 @@ class CameraCaptureFragment : Fragment() {
                                 ImageManager.compressImageFile(localImage.file)
                             }
                         }
-                        completeCapture(localImage)
+                        showCapturedPreview(localImage)
                     }
                 }
 
@@ -168,8 +201,40 @@ class CameraCaptureFragment : Fragment() {
         )
     }
 
-    private fun completeCapture(localImage: ImageManager.LocalImage) {
+    private fun showCapturedPreview(localImage: ImageManager.LocalImage) {
         pendingImage = null
+        capturedImage?.file?.delete()
+        capturedImage = localImage
+        _binding?.apply {
+            cameraCapturedPreview.setImageURI(Uri.parse(localImage.uri.toString()))
+            cameraCapturedPreview.visibility = View.VISIBLE
+            cameraPreview.visibility = View.GONE
+            cameraCaptureButton.visibility = View.GONE
+            cameraSwitchButton.visibility = View.GONE
+            cameraPreviewActions.visibility = View.VISIBLE
+            cameraSavingOverlay.visibility = View.GONE
+            cameraCloseButton.isEnabled = true
+        }
+    }
+
+    private fun retakePhoto() {
+        capturedImage?.file?.delete()
+        capturedImage = null
+        binding.cameraCapturedPreview.setImageDrawable(null)
+        binding.cameraCapturedPreview.visibility = View.GONE
+        binding.cameraPreview.visibility = View.VISIBLE
+        binding.cameraCaptureButton.visibility = View.VISIBLE
+        binding.cameraSwitchButton.visibility = View.VISIBLE
+        binding.cameraCaptureButton.isEnabled = true
+        binding.cameraSwitchButton.isEnabled = true
+        binding.cameraCloseButton.isEnabled = true
+        binding.cameraPreviewActions.visibility = View.GONE
+        startCamera()
+    }
+
+    private fun confirmPhoto() {
+        val localImage = capturedImage ?: return
+        capturedImage = null
 
         /*
          * Il Fragment chiamante osserva questi valori tramite
@@ -201,8 +266,9 @@ class CameraCaptureFragment : Fragment() {
          * Durante lo scatto disabilitiamo i pulsanti per impedire doppi tap.
          * Il ProgressBar comunica all'utente che la foto e' in salvataggio.
          */
-        _binding?.cameraProgress?.visibility = if (isSaving) View.VISIBLE else View.GONE
+        _binding?.cameraSavingOverlay?.visibility = if (isSaving) View.VISIBLE else View.GONE
         _binding?.cameraCaptureButton?.isEnabled = !isSaving
+        _binding?.cameraSwitchButton?.isEnabled = !isSaving
         _binding?.cameraCloseButton?.isEnabled = !isSaving
     }
 

@@ -14,6 +14,7 @@ import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentRegisterBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 
 class RegisterFragment : Fragment() {
     private var _binding: FragmentRegisterBinding? = null
@@ -58,11 +59,11 @@ class RegisterFragment : Fragment() {
             renderState(state)
             if (state.isAuthenticated) {
                 viewModel.onNavigationHandled()
-                navigateAfterAuth(R.id.navigation_map)
+                navigateToAuthGate()
             }
             if (state.requiresProfileCompletion) {
                 viewModel.onNavigationHandled()
-                navigateAfterAuth(R.id.navigation_complete_profile)
+                navigateToAuthGate()
             }
         }
     }
@@ -92,14 +93,20 @@ class RegisterFragment : Fragment() {
         }
     }
 
-    private fun navigateAfterAuth(destinationId: Int) {
+    private fun navigateToAuthGate() {
+        loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
         findNavController().navigate(
-            destinationId,
+            R.id.navigation_auth_gate,
             null,
             navOptions {
-                popUpTo(R.id.mobile_navigation)
+                popUpTo(R.id.navigation_register) {
+                    inclusive = true
+                }
                 launchSingleTop = true
             },
         )
     }
+
+    private val loadingHost: GlobalLoadingHost?
+        get() = activity as? GlobalLoadingHost
 }

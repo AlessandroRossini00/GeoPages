@@ -108,6 +108,11 @@ class DiaryDetailFragment : Fragment() {
             if (shouldShowContent) View.VISIBLE else View.GONE
         binding.diaryPagesTitle.visibility =
             if (shouldShowContent) View.VISIBLE else View.GONE
+        binding.diaryPagesTitle.text = if (state.pages.isEmpty()) {
+            getString(R.string.diary_detail_pages_title)
+        } else {
+            "${getString(R.string.diary_detail_pages_title)} (${state.pages.size})"
+        }
         binding.diaryDetailMessage.text = if (shouldShowBlockingError) {
             state.errorMessage
         } else {
@@ -122,10 +127,9 @@ class DiaryDetailFragment : Fragment() {
         binding.diaryPagesRecycler.visibility =
             if (shouldShowContent && state.pages.isNotEmpty()) View.VISIBLE else View.GONE
 
-        binding.diaryDetailTitle.text = state.titleText
         binding.diaryDetailPosition.text = state.positionText
-        binding.diaryDetailCreatedBy.text = state.createdByText
-        binding.diaryDetailCreatedAt.text = state.createdAtText
+        binding.diaryDetailPosition.visibility =
+            if (state.positionText.isBlank()) View.GONE else View.VISIBLE
         binding.diaryDetailCreatePageButton.isEnabled = !state.diaryId.isNullOrBlank()
         binding.diaryCreatePageActionBar.visibility =
             if (shouldShowContent) View.VISIBLE else View.GONE

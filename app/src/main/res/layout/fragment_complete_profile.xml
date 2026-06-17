@@ -3,103 +3,143 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
     android:fillViewport="true">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="24dp">
+        android:minHeight="640dp"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="32dp">
 
-        <TextView
-            android:id="@+id/complete_profile_title"
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/complete_profile_card"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/complete_profile_title"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall"
+            app:cardBackgroundColor="?attr/colorSurface"
+            app:cardElevation="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintTop_toTopOf="parent"
+            app:strokeColor="@color/md_outline"
+            app:strokeWidth="1dp">
 
-        <ImageView
-            android:id="@+id/complete_profile_avatar"
-            android:layout_width="112dp"
-            android:layout_height="112dp"
-            android:layout_marginTop="24dp"
-            android:background="@drawable/ic_diary_cover_default"
-            android:contentDescription="@string/complete_profile_avatar"
-            android:padding="32dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_title" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="20dp">
 
-        <Button
-            android:id="@+id/complete_profile_camera_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/complete_profile_take_photo"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_avatar" />
+                <TextView
+                    android:id="@+id/complete_profile_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/complete_profile_title"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:textColor="?attr/colorOnSurface" />
 
-        <EditText
-            android:id="@+id/complete_profile_username"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:autofillHints="username"
-            android:hint="@string/complete_profile_username_hint"
-            android:inputType="textPersonName"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_camera_button" />
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/complete_profile_avatar_card"
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_marginTop="24dp"
+                    app:cardBackgroundColor="@color/md_surface_variant"
+                    app:cardCornerRadius="66dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/md_outline"
+                    app:strokeWidth="1dp">
 
-        <EditText
-            android:id="@+id/complete_profile_full_name"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:autofillHints="name"
-            android:hint="@string/complete_profile_full_name_hint"
-            android:inputType="textPersonName"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_username" />
+                    <ImageView
+                        android:id="@+id/complete_profile_avatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@string/complete_profile_avatar"
+                        android:padding="36dp"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_home_black_24dp"
+                        app:tint="@color/md_on_surface_variant" />
 
-        <TextView
-            android:id="@+id/complete_profile_birth_date"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="12dp"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:text="@string/complete_profile_birth_date_hint"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_full_name" />
+                </com.google.android.material.card.MaterialCardView>
 
-        <Button
-            android:id="@+id/complete_profile_save_button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/complete_profile_save"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_birth_date" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/complete_profile_camera_button"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/complete_profile_take_photo"
+                    android:textAllCaps="false"
+                    app:cornerRadius="16dp" />
 
-        <ProgressBar
-            android:id="@+id/complete_profile_progress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:visibility="gone"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/complete_profile_save_button" />
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/complete_profile_username_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:hint="@string/complete_profile_username_hint"
+                    app:boxBackgroundMode="outline">
 
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/complete_profile_username"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="username"
+                        android:inputType="textPersonName" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/complete_profile_full_name_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/complete_profile_full_name_hint"
+                    app:boxBackgroundMode="outline">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/complete_profile_full_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:autofillHints="name"
+                        android:inputType="textPersonName" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:id="@+id/complete_profile_birth_date"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_material_field"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingHorizontal="16dp"
+                    android:text="@string/complete_profile_birth_date_hint"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="@color/md_on_surface_variant" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/complete_profile_save_button"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="20dp"
+                    android:text="@string/complete_profile_save"
+                    android:textAllCaps="false"
+                    app:cornerRadius="16dp" />
+
+                <ProgressBar
+                    android:id="@+id/complete_profile_progress"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

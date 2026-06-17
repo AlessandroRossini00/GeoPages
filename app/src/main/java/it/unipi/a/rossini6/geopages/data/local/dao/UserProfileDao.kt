@@ -8,7 +8,7 @@ import it.unipi.a.rossini6.geopages.data.local.entity.UserProfileEntity
 
 @Dao
 interface UserProfileDao {
-    @Query("SELECT * FROM user_profiles LIMIT 1")
+    @Query("SELECT * FROM user_profiles ORDER BY createdAt DESC LIMIT 1")
     suspend fun getCurrentUser(): UserProfileEntity?
 
     @Query("SELECT * FROM user_profiles WHERE id = :id LIMIT 1")

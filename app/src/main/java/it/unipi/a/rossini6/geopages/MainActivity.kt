@@ -13,6 +13,7 @@ import androidx.navigation.navOptions
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
+import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import it.unipi.a.rossini6.geopages.databinding.ActivityMainBinding
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 
@@ -35,6 +36,10 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (intent.isAuthCallback()) {
+            pendingLoadingMessage = getString(R.string.global_loading)
+        }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -66,10 +71,7 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             updateBottomNavigationSelection(destination.id)
             when (destination.id) {
                 R.id.navigation_map,
-                R.id.navigation_favorites -> showMainNavigation(
-                    iconResId = R.drawable.ic_add_location_24,
-                    contentDescription = getString(R.string.fab_create_diary)
-                )
+                R.id.navigation_favorites -> showBottomNavigation()
 
                 R.id.navigation_create_diary,
                 R.id.navigation_create_page,
@@ -129,6 +131,21 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
                 showGlobalLoadingRunnable,
                 GLOBAL_LOADING_APPEAR_DELAY_MILLIS,
             )
+        }
+    }
+
+    override fun showGlobalLoadingImmediately(message: String) {
+        pendingLoadingMessage = message
+        if (!::binding.isInitialized) return
+
+        isGlobalLoadingShowScheduled = false
+        isGlobalLoadingHideScheduled = false
+        binding.root.removeCallbacks(showGlobalLoadingRunnable)
+        binding.root.removeCallbacks(hideGlobalLoadingRunnable)
+        binding.globalLoadingText.text = message
+        binding.globalLoadingOverlay.visibility = View.VISIBLE
+        if (globalLoadingShownAtMillis == null) {
+            globalLoadingShownAtMillis = SystemClock.elapsedRealtime()
         }
     }
 
@@ -208,6 +225,12 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         binding.mainFab.contentDescription = contentDescription
     }
 
+    private fun showBottomNavigation() {
+        binding.bottomBar.visibility = View.VISIBLE
+        binding.mainFab.visibility = View.GONE
+        binding.mainFab.isClickable = false
+    }
+
     private fun hideMainNavigation() {
         binding.bottomBar.visibility = View.GONE
         binding.mainFab.visibility = View.GONE
@@ -248,16 +271,32 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
     }
 
     private fun handleAuthDeeplink(intent: Intent) {
+        if (!intent.isAuthCallback()) return
+
+        showGlobalLoadingImmediately(getString(R.string.global_loading))
+
         val appModule = (application as GeoPagesApplication).appModule
         appModule.handleAuthDeeplink(
             intent = intent,
             onSessionSuccess = {
                 runOnUiThread {
-                    findNavController(R.id.nav_host_fragment_activity_main).navigate(
+                    val navController = findNavController(R.id.nav_host_fragment_activity_main)
+                    val authDestinationToRemove = when (navController.currentDestination?.id) {
+                        R.id.navigation_auth,
+                        R.id.navigation_register,
+                        R.id.navigation_auth_gate -> navController.currentDestination?.id
+                        else -> null
+                    }
+
+                    navController.navigate(
                         R.id.navigation_auth_gate,
                         null,
                         navOptions {
-                            popUpTo(R.id.mobile_navigation)
+                            authDestinationToRemove?.let { destinationId ->
+                                popUpTo(destinationId) {
+                                    inclusive = true
+                                }
+                            }
                             launchSingleTop = true
                         },
                     )
@@ -265,6 +304,7 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             },
             onError = { error ->
                 runOnUiThread {
+                    hideGlobalLoading()
                     Toast.makeText(
                         this,
                         error.message ?: "Errore durante il callback di autenticazione.",
@@ -274,6 +314,10 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             },
         )
     }
+
+    private fun Intent.isAuthCallback(): Boolean =
+        data?.scheme == SupabaseClientProvider.AUTH_DEEPLINK_SCHEME &&
+            data?.host == SupabaseClientProvider.AUTH_DEEPLINK_HOST
 
     private companion object {
         const val GLOBAL_LOADING_APPEAR_DELAY_MILLIS = 50L

@@ -38,7 +38,7 @@ class AuthGateFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+        loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
 
         viewModel.destination.observe(viewLifecycleOwner) { destination ->
             if (destination != AuthGateDestination.Main) {

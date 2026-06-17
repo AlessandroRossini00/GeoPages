@@ -48,4 +48,24 @@
         tools:text="3 elementi da sincronizzare"
         tools:visibility="visible" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/map_create_diary_button"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginBottom="18dp"
+        android:text="@string/map_create_diary_here"
+        android:textAllCaps="false"
+        android:textColor="#FFFFFFFF"
+        android:minWidth="0dp"
+        android:paddingHorizontal="18dp"
+        app:backgroundTint="#FF6200EE"
+        app:cornerRadius="14dp"
+        app:icon="@drawable/ic_add_location_24"
+        app:iconGravity="textStart"
+        app:iconPadding="8dp"
+        app:iconTint="#FFFFFFFF"
+        app:layout_constraintBottom_toBottomOf="@id/google_map_container"
+        app:layout_constraintEnd_toEndOf="@id/google_map_container"
+        app:layout_constraintStart_toStartOf="@id/google_map_container" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

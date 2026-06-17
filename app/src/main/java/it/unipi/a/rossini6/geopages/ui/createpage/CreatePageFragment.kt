@@ -222,7 +222,7 @@ class CreatePageFragment : Fragment() {
         val isBusy = isBlockingLoad || state.isSaving
         val shouldShowLoader = shouldShowMinimumLoader(isBlockingLoad)
 
-        val isInitialContentMissing = state.diaryTitle.isBlank() && state.positionText.isBlank()
+        val isInitialContentMissing = state.diaryId.isNullOrBlank()
         val shouldHideContent = shouldShowLoader ||
             isWaitingForRules ||
             (isBlockingLoad && isInitialContentMissing)
@@ -232,10 +232,6 @@ class CreatePageFragment : Fragment() {
             setKeyboardDismissOverlaysVisible(false)
         }
 
-        binding.createPageDiaryTitle.text = state.diaryTitle
-        binding.createPagePosition.text = listOf(state.positionText, state.distanceText)
-            .filter { it.isNotBlank() }
-            .joinToString(separator = "\n")
         binding.createPageText.isEnabled = !shouldHideContent && !state.isSaving
         binding.createPagePhotoButton.isEnabled = !isBusy && !isRecordingAudio
         binding.createPageAudioButton.isEnabled = !isBusy
@@ -293,6 +289,7 @@ class CreatePageFragment : Fragment() {
                 getString(R.string.create_page_available)
             else -> getString(R.string.create_page_checking)
         }
+        updateAvailabilityStyle(state)
 
         if (state.errorMessage != null) {
             showToast(state.errorMessage)
@@ -301,6 +298,19 @@ class CreatePageFragment : Fragment() {
 
     private fun canSaveForRules(state: CreatePageUiState): Boolean =
         state.canWritePageHere == true && state.hasUserWrittenToday == false
+
+    private fun updateAvailabilityStyle(state: CreatePageUiState) {
+        val isBlocked = state.canWritePageHere == false || state.hasUserWrittenToday == true
+        binding.createPageAvailability.setBackgroundResource(
+            if (isBlocked) R.drawable.bg_page_warning_chip else R.drawable.bg_page_image_chip,
+        )
+        binding.createPageAvailability.setTextColor(
+            ContextCompat.getColor(
+                requireContext(),
+                if (isBlocked) R.color.chip_warning_text else R.color.chip_info_text,
+            ),
+        )
+    }
 
     private fun setCreatePageContentVisible(isVisible: Boolean) {
         val visibility = if (isVisible) View.VISIBLE else View.GONE

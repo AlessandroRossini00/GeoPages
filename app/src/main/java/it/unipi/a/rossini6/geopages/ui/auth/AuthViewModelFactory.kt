@@ -11,7 +11,6 @@ class AuthViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         return AuthViewModel(
             getCurrentUser = appModule.getCurrentUserUseCase,
-            createLocalUser = appModule.createLocalUserUseCase,
             isRemoteAuthAvailable = appModule.isRemoteAuthAvailableUseCase,
             hasRemoteSession = appModule.hasRemoteSessionUseCase,
             signIn = appModule.signInUseCase,

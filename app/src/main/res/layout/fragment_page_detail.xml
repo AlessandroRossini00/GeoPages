@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:paddingHorizontal="@dimen/activity_horizontal_margin"
+    android:background="?attr/colorSurface"
     tools:context=".ui.pagedetail.PageDetailFragment">
 
     <ProgressBar
@@ -22,7 +22,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:textAppearance="?attr/textAppearanceBody1"
-        android:textColor="#FF5F6368"
+        android:textColor="@color/md_on_surface_variant"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -37,6 +37,7 @@
         android:layout_height="0dp"
         android:clipToPadding="false"
         android:fillViewport="false"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -52,18 +53,18 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:cardBackgroundColor="#FFFFFFFF"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="1dp"
-                app:strokeColor="#FFE7E9EC"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/white"
+                app:cardCornerRadius="22dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/md_outline"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="16dp">
+                    android:padding="18dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -82,7 +83,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:textAppearance="?attr/textAppearanceSubtitle2"
-                                android:textColor="#FF202124"
+                                android:textColor="@color/md_on_surface"
                                 tools:text="2026-05-29" />
 
                             <TextView
@@ -91,7 +92,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
                                 android:textAppearance="?attr/textAppearanceCaption"
-                                android:textColor="#FF5F6368"
+                                android:textColor="@color/md_on_surface_variant"
                                 tools:text="alessandro" />
 
                         </LinearLayout>
@@ -99,20 +100,21 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/page_favorite_button"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="44dp"
-                            android:layout_height="40dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:layout_marginStart="12dp"
-                            android:minWidth="40dp"
+                            android:minWidth="48dp"
                             android:padding="0dp"
                             android:textAllCaps="false"
-                            android:textColor="#FF6200EE"
-                            app:cornerRadius="20dp"
+                            android:textColor="@color/md_primary"
+                            app:backgroundTint="@color/white"
+                            app:cornerRadius="24dp"
                             app:icon="@drawable/ic_favorite_border_24"
                             app:iconGravity="textTop"
                             app:iconPadding="0dp"
-                            app:iconSize="22dp"
-                            app:iconTint="#FF6200EE"
-                            app:strokeColor="#FFDED6F8"
+                            app:iconSize="24dp"
+                            app:iconTint="@color/md_primary"
+                            app:strokeColor="@color/md_outline"
                             tools:ignore="SpeakableTextPresent" />
 
                     </LinearLayout>
@@ -124,7 +126,7 @@
                         android:layout_marginTop="16dp"
                         android:lineSpacingExtra="3dp"
                         android:textAppearance="?attr/textAppearanceBody1"
-                        android:textColor="#FF303134"
+                        android:textColor="@color/md_on_surface"
                         tools:text="Testo completo della pagina del diario." />
 
                     <com.google.android.material.card.MaterialCardView
@@ -133,15 +135,17 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
                         android:visibility="gone"
-                        app:cardBackgroundColor="#FFECEFF1"
-                        app:cardCornerRadius="16dp"
+                        app:cardBackgroundColor="@color/md_surface_variant"
+                        app:cardCornerRadius="20dp"
                         app:cardElevation="0dp"
+                        app:strokeColor="@color/md_outline"
+                        app:strokeWidth="1dp"
                         tools:visibility="visible">
 
                         <ImageView
                             android:id="@+id/page_image"
                             android:layout_width="match_parent"
-                            android:layout_height="240dp"
+                            android:layout_height="@dimen/page_photo_preview_height"
                             android:contentDescription="@string/page_detail_image"
                             android:scaleType="centerCrop"
                             tools:src="@drawable/ic_map_24" />
@@ -152,18 +156,18 @@
                         android:id="@+id/page_audio_button"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="52dp"
                         android:layout_marginTop="12dp"
                         android:text="@string/page_detail_play_audio"
                         android:textAllCaps="false"
-                        android:textColor="#FFE65100"
+                        android:textColor="@color/chip_audio_text"
                         android:visibility="gone"
-                        app:cornerRadius="14dp"
+                        app:cornerRadius="16dp"
                         app:icon="@drawable/ic_mic_20"
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
-                        app:iconTint="#FFE65100"
-                        app:strokeColor="#FFFFCC80"
+                        app:iconTint="@color/chip_audio_text"
+                        app:strokeColor="@color/chip_audio_text"
                         tools:visibility="visible" />
 
                 </LinearLayout>
@@ -174,20 +178,23 @@
                 android:id="@+id/page_comments_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="22dp"
                 android:text="@string/page_detail_comments_title"
                 android:textAppearance="?attr/textAppearanceSubtitle1"
-                android:textColor="#FF202124" />
+                android:textColor="@color/md_on_surface" />
 
             <TextView
                 android:id="@+id/page_comments_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
+                android:background="@drawable/bg_white_field"
                 android:gravity="center"
+                android:paddingHorizontal="18dp"
+                android:paddingVertical="18dp"
                 android:text="@string/page_detail_empty_comments"
                 android:textAppearance="?attr/textAppearanceBody2"
-                android:textColor="#FF5F6368"
+                android:textColor="@color/md_on_surface_variant"
                 android:visibility="gone" />
 
             <androidx.compose.ui.platform.ComposeView
@@ -213,6 +220,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="12dp"
         android:background="@android:color/transparent"
+        android:paddingHorizontal="@dimen/activity_horizontal_margin"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -222,17 +230,18 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardBackgroundColor="#FFFFFFFF"
+            app:cardBackgroundColor="@color/white"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeColor="#FFD0D5DD"
-            app:strokeWidth="2dp">
+            app:strokeColor="@color/md_outline"
+            app:strokeWidth="1dp">
 
             <LinearLayout
+                android:id="@+id/page_comment_input_content"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="10dp">
+                android:padding="12dp">
 
 
                 <EditText
@@ -247,19 +256,19 @@
                     android:minLines="1"
                     android:paddingHorizontal="4dp"
                     android:paddingVertical="8dp"
-                    android:textColor="#FF202124"
-                    android:textColorHint="#FF8A8D91" />
+                    android:textColor="@color/md_on_surface"
+                    android:textColorHint="@color/md_on_surface_variant" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/page_add_comment_button"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="52dp"
                     android:layout_marginTop="6dp"
                     android:text="@string/page_detail_add_comment"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFFFF"
-                    app:backgroundTint="#FF6200EE"
-                    app:cornerRadius="14dp" />
+                    android:textColor="@color/md_on_primary"
+                    app:backgroundTint="@color/md_primary"
+                    app:cornerRadius="16dp" />
 
             </LinearLayout>
 

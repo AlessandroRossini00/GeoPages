@@ -20,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -38,7 +40,9 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.location.UserLocation
 import it.unipi.a.rossini6.geopages.databinding.FragmentMapsBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.min
 import kotlinx.coroutines.launch
 
@@ -84,6 +88,16 @@ class MapFragment : Fragment() {
         }
     }
 
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { isGranted ->
+        if (isGranted) {
+            launchCameraForDiaryCover()
+        } else {
+            showToast(getString(R.string.create_diary_camera_permission_denied))
+        }
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -97,6 +111,9 @@ class MapFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         locationService = appModule.locationService
         updateMapLoading()
+        binding.mapCreateDiaryButton.setOnClickListener {
+            viewModel.onCreateDiaryClicked()
+        }
 
         val mapFragment = childFragmentManager.findFragmentById(
             R.id.google_map_container,
@@ -114,6 +131,8 @@ class MapFragment : Fragment() {
         }
 
         requestCurrentLocation()
+        observeCameraResult()
+        observeEvents()
 
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             latestState = state
@@ -143,9 +162,68 @@ class MapFragment : Fragment() {
             return MapViewModel(
                 diaryRepository = appModule.diaryRepository,
                 refreshDiaries = appModule.refreshDiariesUseCase,
+                getOrCreateLocalUser = appModule.getOrCreateLocalUserUseCase,
+                canCreateDiaryHere = appModule.canCreateDiaryHereUseCase,
+                createDiary = appModule.createDiaryUseCase,
                 observeSyncStatus = appModule.observeSyncStatusUseCase,
             ) as T
         }
+    }
+
+    private fun observeCameraResult() {
+        val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle ?: return
+        savedStateHandle
+            .getLiveData<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+            .observe(viewLifecycleOwner) { imageUri ->
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
+                savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
+                viewModel.createDiaryFromCover(imageUri)
+            }
+    }
+
+    private fun observeEvents() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.events.collect { event ->
+                    when (event) {
+                        MapUiEvent.OpenDiaryCoverCamera -> startDiaryCoverCapture()
+                        is MapUiEvent.ShowDiaryTooCloseDialog -> showDiaryTooCloseDialog(event.message)
+                        is MapUiEvent.ShowMessage -> showToast(event.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startDiaryCoverCapture() {
+        when {
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.CAMERA,
+            ) == PackageManager.PERMISSION_GRANTED -> launchCameraForDiaryCover()
+
+            else -> cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchCameraForDiaryCover() {
+        findNavController().navigate(
+            R.id.navigation_camera_capture,
+            Bundle().apply {
+                putString(
+                    CameraCaptureFragment.ARG_IMAGE_TYPE,
+                    CameraCaptureFragment.IMAGE_TYPE_DIARY_COVER,
+                )
+            },
+        )
+    }
+
+    private fun showDiaryTooCloseDialog(message: String) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.map_diary_too_close_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun requestCurrentLocation() {

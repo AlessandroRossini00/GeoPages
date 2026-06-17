@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="md_primary">#FFD0BCFF</color>
+    <color name="md_on_primary">#FF381E72</color>
+    <color name="md_primary_container">#FF4F378B</color>
+    <color name="md_on_primary_container">#FFEADDFF</color>
+    <color name="md_secondary">#FFCCC2DC</color>
+    <color name="md_on_secondary">#FF332D41</color>
+    <color name="md_background">#FF1C1B1F</color>
+    <color name="md_on_background">#FFE6E1E5</color>
+    <color name="md_surface">#FF1C1B1F</color>
+    <color name="md_on_surface">#FFE6E1E5</color>
+    <color name="md_surface_variant">#FF49454F</color>
+    <color name="md_on_surface_variant">#FFCAC4D0</color>
+    <color name="md_outline">#FF938F99</color>
+    <color name="chip_info_bg">#FF0D3551</color>
+    <color name="chip_info_text">#FF90CAF9</color>
+    <color name="chip_audio_bg">#FF432B08</color>
+    <color name="chip_audio_text">#FFFFCC80</color>
+    <color name="chip_comment_bg">#FF173B1A</color>
+    <color name="chip_comment_text">#FFA5D6A7</color>
+    <color name="chip_warning_bg">#FF4B1515</color>
+    <color name="chip_warning_text">#FFFFCDD2</color>
+</resources>

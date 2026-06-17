@@ -241,8 +241,7 @@ class DiaryDetailViewModel(
         username.ifBlank { fullName.orEmpty() }.ifBlank { id }
 
     private fun formatPosition(diary: Diary, location: UserLocation?): String {
-        val coordinates = "%.5f, %.5f".format(diary.latitude, diary.longitude)
-        if (location == null) return coordinates
+        if (location == null) return ""
 
         val distanceMeters = DistanceCalculator.distanceMeters(
             startLatitude = location.latitude,
@@ -255,8 +254,6 @@ class DiaryDetailViewModel(
         } else {
             "%.1f km da te".format(distanceMeters / 1000)
         }
-        val accuracyText = location.accuracyMeters?.let { "accuratezza circa ${it.toInt()} m" }
-            ?: "accuratezza n.d."
-        return "$coordinates\n$distanceText ($accuracyText)"
+        return distanceText
     }
 }

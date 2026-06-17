@@ -9,16 +9,16 @@
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="#FFFFFFFF"
-    app:cardCornerRadius="16dp"
+    app:cardCornerRadius="18dp"
     app:cardElevation="1dp"
-    app:strokeColor="#FFE7E9EC"
+    app:strokeColor="#FFE4E7EB"
     app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="14dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -37,10 +37,11 @@
 
             <ImageView
                 android:id="@+id/diary_page_favorite"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:layout_marginStart="12dp"
                 android:contentDescription="@string/diary_detail_page_not_favorite"
+                android:padding="6dp"
                 android:src="@drawable/ic_favorite_border_24"
                 app:tint="#FF6200EE" />
 
@@ -59,10 +60,11 @@
             android:id="@+id/diary_page_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:lineSpacingExtra="2dp"
-            android:maxLines="4"
+            android:maxLines="2"
+            android:singleLine="false"
             android:textAppearance="?attr/textAppearanceBody1"
             android:textColor="#FF303134"
             tools:text="Testo della pagina del diario, mostrato in anteprima nella timeline." />
@@ -70,13 +72,27 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/diary_page_comments"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_page_comment_chip"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:textAppearance="?attr/textAppearanceCaption"
+                android:textColor="@color/chip_comment_text"
+                tools:text="3 commenti" />
 
             <TextView
                 android:id="@+id/diary_page_image_placeholder"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
                 android:background="@drawable/bg_page_image_chip"
                 android:drawableStart="@drawable/ic_photo_20"
                 android:drawablePadding="6dp"
@@ -107,15 +123,6 @@
                 tools:visibility="visible" />
 
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/diary_page_comments"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textAppearance="?attr/textAppearanceCaption"
-            android:textColor="#FF5F6368"
-            tools:text="3 commenti" />
 
     </LinearLayout>
 

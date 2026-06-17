@@ -14,6 +14,7 @@ import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentLoginBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 
 class LoginFragment : Fragment() {
     private var _binding: FragmentLoginBinding? = null
@@ -50,9 +51,6 @@ class LoginFragment : Fragment() {
         binding.loginGoogleButton.setOnClickListener {
             viewModel.signInWithGoogle()
         }
-        binding.loginOfflineButton.setOnClickListener {
-            viewModel.continueOffline()
-        }
         binding.loginRegisterButton.setOnClickListener {
             findNavController().navigate(R.id.navigation_register)
         }
@@ -61,11 +59,11 @@ class LoginFragment : Fragment() {
             renderState(state)
             if (state.isAuthenticated) {
                 viewModel.onNavigationHandled()
-                navigateAfterAuth(R.id.navigation_map)
+                navigateToAuthGate()
             }
             if (state.requiresProfileCompletion) {
                 viewModel.onNavigationHandled()
-                navigateAfterAuth(R.id.navigation_complete_profile)
+                navigateToAuthGate()
             }
         }
     }
@@ -79,7 +77,6 @@ class LoginFragment : Fragment() {
         binding.loginProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
         binding.loginButton.isEnabled = !state.isLoading
         binding.loginGoogleButton.isEnabled = !state.isLoading
-        binding.loginOfflineButton.isEnabled = !state.isLoading
         binding.loginRegisterButton.isEnabled = !state.isLoading
         binding.loginStatus.text = if (state.isRemoteAuthAvailable) {
             getString(R.string.auth_supabase_configured)
@@ -97,14 +94,20 @@ class LoginFragment : Fragment() {
         }
     }
 
-    private fun navigateAfterAuth(destinationId: Int) {
+    private fun navigateToAuthGate() {
+        loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
         findNavController().navigate(
-            destinationId,
+            R.id.navigation_auth_gate,
             null,
             navOptions {
-                popUpTo(R.id.mobile_navigation)
+                popUpTo(R.id.navigation_auth) {
+                    inclusive = true
+                }
                 launchSingleTop = true
             },
         )
     }
+
+    private val loadingHost: GlobalLoadingHost?
+        get() = activity as? GlobalLoadingHost
 }

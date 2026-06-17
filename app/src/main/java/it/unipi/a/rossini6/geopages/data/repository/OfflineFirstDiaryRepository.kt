@@ -166,6 +166,15 @@ class OfflineFirstDiaryRepository(
     override suspend fun refreshFavoritePages(userId: String) {
         refreshBestEffort("favorites for user $userId") {
             val favorites = remoteRepository.getFavorites(userId)
+            val pages = favorites
+                .mapNotNull { favorite -> remoteRepository.getPageById(favorite.pageId) }
+                .distinctBy { page -> page.id }
+            val diaries = pages
+                .mapNotNull { page -> remoteRepository.getDiaryById(page.diaryId) }
+                .distinctBy { diary -> diary.id }
+
+            localRepository.upsertDiariesFromRemote(diaries)
+            localRepository.upsertDiaryPagesFromRemote(pages)
             localRepository.replaceSyncedFavoritesFromRemote(
                 userId = userId,
                 favorites = favorites,

@@ -4,9 +4,6 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import it.unipi.a.rossini6.geopages.core.utils.IdGenerator
-import it.unipi.a.rossini6.geopages.domain.model.UserProfile
-import it.unipi.a.rossini6.geopages.domain.usecase.auth.CreateLocalUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.HasRemoteSessionUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.IsRemoteAuthAvailableUseCase
@@ -17,7 +14,6 @@ import kotlinx.coroutines.launch
 
 class AuthViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
-    private val createLocalUser: CreateLocalUserUseCase,
     private val isRemoteAuthAvailable: IsRemoteAuthAvailableUseCase,
     private val hasRemoteSession: HasRemoteSessionUseCase,
     private val signIn: SignInUseCase,
@@ -104,29 +100,6 @@ class AuthViewModel(
                     errorMessage = error.message ?: "Errore durante l'accesso con Google.",
                 )
             }
-        }
-    }
-
-    fun continueOffline() {
-        viewModelScope.launch {
-            val existingUser = getCurrentUser()
-            if (existingUser == null) {
-                createLocalUser(
-                    UserProfile(
-                        id = IdGenerator.generateId(),
-                        username = "Utente locale",
-                        fullName = null,
-                        birthDate = null,
-                        avatarUri = null,
-                        createdAt = System.currentTimeMillis(),
-                    ),
-                )
-            }
-            val profile = getCurrentUser()
-            _uiState.value = currentState().copy(
-                isAuthenticated = profile?.isComplete == true,
-                requiresProfileCompletion = profile?.isComplete != true,
-            )
         }
     }
 
