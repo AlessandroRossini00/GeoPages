@@ -2,9 +2,11 @@ package it.unipi.a.rossini6.geopages.data.remote.supabase
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.OAuthProvider
 import io.github.jan.supabase.auth.providers.invoke
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.from
@@ -19,6 +21,7 @@ class SupabaseAuthService(
         client.auth.currentUserOrNull()
 
     suspend fun validatedCurrentUser(): UserInfo? {
+        prepareAuthSession()
         val localUser = currentUser() ?: return null
         return try {
             client.auth.retrieveUserForCurrentSession(updateSession = true)
@@ -49,12 +52,22 @@ class SupabaseAuthService(
     }
 
     suspend fun signInWithGoogle() {
+        prepareAuthSession()
         client.auth.signInWith(
             provider = OAuthProvider("google"),
             redirectUrl = SupabaseClientProvider.AUTH_DEEPLINK_URL,
         ) {
             queryParams["prompt"] = "select_account"
         }
+    }
+
+    suspend fun signInWithGoogleIdToken(idToken: String): UserInfo? {
+        prepareAuthSession()
+        client.auth.signInWith(IDToken) {
+            this.idToken = idToken
+            provider = Google
+        }
+        return currentUser()
     }
 
     suspend fun signOut() {
@@ -82,6 +95,13 @@ class SupabaseAuthService(
                 }
             }
             .decodeSingleOrNull()
+
+    private suspend fun prepareAuthSession() {
+        client.auth.awaitInitialization()
+        if (client.auth.currentSessionOrNull() == null) {
+            runCatching { client.auth.loadFromStorage() }
+        }
+    }
 
     private companion object {
         const val TABLE_PROFILES = "profiles"

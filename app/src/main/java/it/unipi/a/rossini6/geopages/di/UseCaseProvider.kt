@@ -16,6 +16,7 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetUserProfileByUsername
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.HasRemoteSessionUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.IsRemoteAuthAvailableUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleIdTokenUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignOutUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignUpUseCase
@@ -100,6 +101,10 @@ class UseCaseProvider(
 
     val signInWithGoogleUseCase: SignInWithGoogleUseCase by lazy {
         SignInWithGoogleUseCase(authRepository)
+    }
+
+    val signInWithGoogleIdTokenUseCase: SignInWithGoogleIdTokenUseCase by lazy {
+        SignInWithGoogleIdTokenUseCase(authRepository)
     }
 
     val signOutUseCase: SignOutUseCase by lazy {

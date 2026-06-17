@@ -11,5 +11,7 @@ interface AuthRepository {
 
     suspend fun signInWithGoogle()
 
+    suspend fun signInWithGoogleIdToken(idToken: String)
+
     suspend fun signOut()
 }

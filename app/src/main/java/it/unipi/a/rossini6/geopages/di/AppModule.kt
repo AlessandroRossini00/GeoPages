@@ -78,6 +78,9 @@ class AppModule(
     val networkMonitor
         get() = serviceProvider.networkMonitor
 
+    val googleCredentialService
+        get() = serviceProvider.googleCredentialService
+
     val audioRecorder
         get() = serviceProvider.audioRecorder
 
@@ -119,6 +122,9 @@ class AppModule(
 
     val signInWithGoogleUseCase
         get() = useCaseProvider.signInWithGoogleUseCase
+
+    val signInWithGoogleIdTokenUseCase
+        get() = useCaseProvider.signInWithGoogleIdTokenUseCase
 
     val signOutUseCase
         get() = useCaseProvider.signOutUseCase

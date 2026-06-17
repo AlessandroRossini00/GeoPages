@@ -13,5 +13,7 @@ class LocalAuthRepository : AuthRepository {
 
     override suspend fun signInWithGoogle() = Unit
 
+    override suspend fun signInWithGoogleIdToken(idToken: String) = Unit
+
     override suspend fun signOut() = Unit
 }

@@ -34,6 +34,14 @@ class RemoteAuthRepository(
         authService.signInWithGoogle()
     }
 
+    override suspend fun signInWithGoogleIdToken(idToken: String) {
+        val remoteUser = authService.signInWithGoogleIdToken(idToken = idToken)
+            ?: throw IllegalStateException("Accesso Google non completato.")
+        remoteUser.toUserProfile().also { profile ->
+            profileRepository.saveProfile(profile)
+        }
+    }
+
     override suspend fun signOut() {
         authService.signOut()
     }

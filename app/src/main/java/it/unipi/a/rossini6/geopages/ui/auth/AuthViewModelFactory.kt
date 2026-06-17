@@ -16,6 +16,7 @@ class AuthViewModelFactory(
             signIn = appModule.signInUseCase,
             signUp = appModule.signUpUseCase,
             signInWithGoogle = appModule.signInWithGoogleUseCase,
+            signInWithGoogleIdToken = appModule.signInWithGoogleIdTokenUseCase,
         ) as T
     }
 }

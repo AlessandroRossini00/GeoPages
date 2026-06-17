@@ -4,10 +4,12 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.util.Log
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.HasRemoteSessionUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.IsRemoteAuthAvailableUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInUseCase
+import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleIdTokenUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignUpUseCase
 import kotlinx.coroutines.launch
@@ -19,6 +21,7 @@ class AuthViewModel(
     private val signIn: SignInUseCase,
     private val signUp: SignUpUseCase,
     private val signInWithGoogle: SignInWithGoogleUseCase,
+    private val signInWithGoogleIdToken: SignInWithGoogleIdTokenUseCase,
 ) : ViewModel() {
     private val _uiState = MutableLiveData(
         AuthUiState(isRemoteAuthAvailable = isRemoteAuthAvailable()),
@@ -82,6 +85,8 @@ class AuthViewModel(
 
     fun signInWithGoogle() {
         val state = currentState()
+        if (state.isLoading) return
+
         if (!state.isRemoteAuthAvailable) {
             _uiState.value = state.copy(errorMessage = "Configura Supabase e Google OAuth prima di usarlo.")
             return
@@ -100,6 +105,19 @@ class AuthViewModel(
                     errorMessage = error.message ?: "Errore durante l'accesso con Google.",
                 )
             }
+        }
+    }
+
+    fun signInWithGoogleIdToken(idToken: String) {
+        val state = currentState()
+        if (state.isLoading) return
+
+        if (!state.isRemoteAuthAvailable) {
+            _uiState.value = state.copy(errorMessage = "Configura Supabase prima di usare Google.")
+            return
+        }
+        submit {
+            signInWithGoogleIdToken.invoke(idToken = idToken)
         }
     }
 
@@ -122,6 +140,7 @@ class AuthViewModel(
                     requiresProfileCompletion = profile?.isComplete != true,
                 )
             } catch (error: Exception) {
+                Log.e(TAG, "Authentication failed", error)
                 _uiState.value = currentState().copy(
                     isLoading = false,
                     errorMessage = error.message ?: "Errore durante l'autenticazione.",
@@ -132,4 +151,8 @@ class AuthViewModel(
 
     private fun currentState(): AuthUiState =
         _uiState.value ?: AuthUiState(isRemoteAuthAvailable = isRemoteAuthAvailable())
+
+    private companion object {
+        const val TAG = "AuthViewModel"
+    }
 }

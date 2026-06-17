@@ -5,9 +5,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import android.util.Log
+import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.navOptions
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
@@ -15,10 +18,12 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentLoginBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
+import kotlinx.coroutines.launch
 
 class LoginFragment : Fragment() {
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!
+    private var isGoogleCredentialRequestInProgress = false
 
     private val viewModel: AuthViewModel by viewModels {
         AuthViewModelFactory(appModule)
@@ -49,7 +54,7 @@ class LoginFragment : Fragment() {
             viewModel.signIn()
         }
         binding.loginGoogleButton.setOnClickListener {
-            viewModel.signInWithGoogle()
+            signInWithGoogle()
         }
         binding.loginRegisterButton.setOnClickListener {
             findNavController().navigate(R.id.navigation_register)
@@ -84,13 +89,45 @@ class LoginFragment : Fragment() {
             getString(R.string.auth_supabase_missing)
         }
 
-        state.errorMessage?.let(::showToast)
+        state.errorMessage?.let { message ->
+            loadingHost?.hideGlobalLoading()
+            showToast(message)
+        }
         state.successMessage?.let(::showToast)
     }
 
     private fun showToast(message: String) {
         if (isAdded) {
             Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun signInWithGoogle() {
+        if (isGoogleCredentialRequestInProgress) return
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            isGoogleCredentialRequestInProgress = true
+            binding.loginGoogleButton.isEnabled = false
+            try {
+                val credential = appModule.googleCredentialService.getGoogleIdToken(requireActivity())
+                Log.d(TAG, "Google ID token received, signing in with Supabase")
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
+                viewModel.signInWithGoogleIdToken(
+                    idToken = credential.idToken,
+                )
+            } catch (_: GetCredentialCancellationException) {
+                Log.d(TAG, "Google account picker cancelled")
+                // User closed the native Google account picker.
+            } catch (error: Exception) {
+                Log.e(TAG, "Native Google sign-in failed", error)
+                showToast(error.message ?: "Errore durante l'accesso con Google.")
+            } finally {
+                isGoogleCredentialRequestInProgress = false
+                binding.loginGoogleButton.isEnabled = viewModel.uiState.value?.isLoading != true
+                if (viewModel.uiState.value?.isLoading != true) {
+                    renderState(viewModel.uiState.value ?: return@launch)
+                }
+            }
         }
     }
 
@@ -110,4 +147,8 @@ class LoginFragment : Fragment() {
 
     private val loadingHost: GlobalLoadingHost?
         get() = activity as? GlobalLoadingHost
+
+    private companion object {
+        const val TAG = "LoginFragment"
+    }
 }

@@ -3,6 +3,7 @@ package it.unipi.a.rossini6.geopages.di
 import android.content.Context
 import android.content.Intent
 import it.unipi.a.rossini6.geopages.BuildConfig
+import it.unipi.a.rossini6.geopages.core.auth.GoogleCredentialService
 import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.core.media.AudioPlayer
 import it.unipi.a.rossini6.geopages.core.media.AudioRecorder
@@ -42,6 +43,10 @@ class ServiceProvider(
 
     val networkMonitor: NetworkMonitor by lazy {
         NetworkMonitor(applicationContext)
+    }
+
+    val googleCredentialService: GoogleCredentialService by lazy {
+        GoogleCredentialService(BuildConfig.GOOGLE_WEB_CLIENT_ID)
     }
 
     val audioRecorder: AudioRecorder by lazy {
