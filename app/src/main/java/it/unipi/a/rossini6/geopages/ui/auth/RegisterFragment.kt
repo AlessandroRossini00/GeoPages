@@ -1,9 +1,13 @@
 package it.unipi.a.rossini6.geopages.ui.auth
 
+import android.content.Context
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -39,6 +43,7 @@ class RegisterFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        setupKeyboardDismiss()
         binding.registerEmail.doAfterTextChanged { text ->
             viewModel.onEmailChanged(text?.toString().orEmpty())
         }
@@ -77,14 +82,62 @@ class RegisterFragment : Fragment() {
         binding.registerProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
         binding.registerButton.isEnabled = !state.isLoading
         binding.registerLoginButton.isEnabled = !state.isLoading
-        binding.registerStatus.text = if (state.isRemoteAuthAvailable) {
-            getString(R.string.auth_supabase_configured)
-        } else {
-            getString(R.string.auth_supabase_missing)
-        }
 
         state.errorMessage?.let(::showToast)
         state.successMessage?.let(::showToast)
+    }
+
+    private fun setupKeyboardDismiss() {
+        installKeyboardDismissListener(binding.root)
+    }
+
+    private fun installKeyboardDismissListener(view: View) {
+        if (
+            view != binding.registerEmail &&
+            view != binding.registerPassword &&
+            view != binding.registerConfirmPassword
+        ) {
+            view.setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_DOWN) {
+                    clearInputFocusIfTouchIsOutsideFocusedInput(event)
+                }
+                false
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                installKeyboardDismissListener(view.getChildAt(index))
+            }
+        }
+    }
+
+    private fun clearInputFocusIfTouchIsOutsideFocusedInput(event: MotionEvent) {
+        val focusedInput = requireActivity().currentFocus ?: return
+        if (
+            focusedInput != binding.registerEmail &&
+            focusedInput != binding.registerPassword &&
+            focusedInput != binding.registerConfirmPassword
+        ) {
+            return
+        }
+
+        val inputBounds = Rect()
+        focusedInput.getGlobalVisibleRect(inputBounds)
+        if (!inputBounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
+            clearInputFocusAndHideKeyboard()
+        }
+    }
+
+    private fun clearInputFocusAndHideKeyboard() {
+        binding.registerEmail.clearFocus()
+        binding.registerPassword.clearFocus()
+        binding.registerConfirmPassword.clearFocus()
+        requireActivity().currentFocus?.clearFocus()
+
+        val inputMethodManager =
+            requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.hideSoftInputFromWindow(binding.root.windowToken, 0)
     }
 
     private fun showToast(message: String) {
