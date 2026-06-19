@@ -37,12 +37,14 @@
     <string name="auth_google">Accedi con Google</string>
     <string name="global_loading">Caricamento...</string>
     <string name="complete_profile_title">Completa il profilo</string>
+    <string name="complete_profile_subtitle">Aggiungi i dati essenziali per iniziare a usare GeoPages.</string>
     <string name="complete_profile_avatar">Foto profilo</string>
     <string name="complete_profile_take_photo">Scatta foto</string>
     <string name="complete_profile_username_hint">Username</string>
     <string name="complete_profile_full_name_hint">Nome</string>
     <string name="complete_profile_birth_date_hint">Data di nascita</string>
     <string name="complete_profile_save">Salva profilo</string>
+    <string name="complete_profile_saving">Salvataggio profilo...</string>
     <string name="complete_profile_camera_permission_denied">Permesso fotocamera necessario per scattare la foto profilo.</string>
     <string name="complete_profile_camera_unavailable">Nessuna app fotocamera disponibile.</string>
     <string name="complete_profile_camera_cancelled">Scatto annullato.</string>

@@ -28,6 +28,7 @@ class LoginFragment : Fragment() {
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!
     private var isGoogleCredentialRequestInProgress = false
+    private var isNavigatingAfterAuth = false
 
     private val viewModel: AuthViewModel by viewModels {
         AuthViewModelFactory(appModule)
@@ -68,12 +69,16 @@ class LoginFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
             if (state.isAuthenticated) {
+                isNavigatingAfterAuth = true
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
                 viewModel.onNavigationHandled()
-                navigateToAuthGate()
+                navigateToMap()
             }
             if (state.requiresProfileCompletion) {
+                isNavigatingAfterAuth = true
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
                 viewModel.onNavigationHandled()
-                navigateToAuthGate()
+                navigateToCompleteProfile()
             }
         }
     }
@@ -84,7 +89,12 @@ class LoginFragment : Fragment() {
     }
 
     private fun renderState(state: AuthUiState) {
-        binding.loginProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.loginProgress.visibility = View.GONE
+        if (state.isLoading || state.isAuthenticated || state.requiresProfileCompletion) {
+            loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+        } else if (!isNavigatingAfterAuth) {
+            loadingHost?.hideGlobalLoading()
+        }
         binding.loginButton.isEnabled = !state.isLoading
         binding.loginGoogleButton.isEnabled = !state.isLoading
         binding.loginRegisterButton.isEnabled = !state.isLoading
@@ -173,10 +183,22 @@ class LoginFragment : Fragment() {
         }
     }
 
-    private fun navigateToAuthGate() {
-        loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
+    private fun navigateToMap() {
         findNavController().navigate(
-            R.id.navigation_auth_gate,
+            R.id.navigation_map,
+            null,
+            navOptions {
+                popUpTo(R.id.navigation_auth) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            },
+        )
+    }
+
+    private fun navigateToCompleteProfile() {
+        findNavController().navigate(
+            R.id.navigation_complete_profile,
             null,
             navOptions {
                 popUpTo(R.id.navigation_auth) {

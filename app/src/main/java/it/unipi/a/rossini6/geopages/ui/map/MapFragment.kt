@@ -112,7 +112,7 @@ class MapFragment : Fragment() {
         locationService = appModule.locationService
         updateMapLoading()
         binding.mapCreateDiaryButton.setOnClickListener {
-            viewModel.onCreateDiaryClicked()
+            requestFreshLocationForDiaryCreation()
         }
 
         val mapFragment = childFragmentManager.findFragmentById(
@@ -186,10 +186,52 @@ class MapFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.events.collect { event ->
                     when (event) {
-                        MapUiEvent.OpenDiaryCoverCamera -> startDiaryCoverCapture()
-                        is MapUiEvent.ShowDiaryTooCloseDialog -> showDiaryTooCloseDialog(event.message)
-                        is MapUiEvent.ShowMessage -> showToast(event.message)
+                        MapUiEvent.OpenDiaryCoverCamera -> {
+                            loadingHost?.hideGlobalLoading()
+                            startDiaryCoverCapture()
+                        }
+                        is MapUiEvent.ShowDiaryTooCloseDialog -> {
+                            loadingHost?.hideGlobalLoading()
+                            showDiaryTooCloseDialog(event.message)
+                        }
+                        is MapUiEvent.ShowMessage -> {
+                            loadingHost?.hideGlobalLoading()
+                            showToast(event.message)
+                        }
                     }
+                }
+            }
+        }
+    }
+
+    private fun requestFreshLocationForDiaryCreation() {
+        loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+        binding.mapCreateDiaryButton.isEnabled = false
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            when (val result = locationService.getFreshCurrentLocation()) {
+                is LocationResult.Success -> {
+                    binding.mapCreateDiaryButton.isEnabled = true
+                    showUserLocation(
+                        location = result.location,
+                        animateCamera = hasResolvedInitialCamera && areMapTilesLoaded,
+                    )
+                    viewModel.onCreateDiaryClicked(result.location)
+                }
+                LocationResult.PermissionMissing -> {
+                    loadingHost?.hideGlobalLoading()
+                    binding.mapCreateDiaryButton.isEnabled = true
+                    showToast("Permesso posizione non disponibile.")
+                }
+                LocationResult.ProviderDisabled -> {
+                    loadingHost?.hideGlobalLoading()
+                    binding.mapCreateDiaryButton.isEnabled = true
+                    showToast("Posizione disattivata: attivala per creare un diario qui.")
+                }
+                LocationResult.Unavailable -> {
+                    loadingHost?.hideGlobalLoading()
+                    binding.mapCreateDiaryButton.isEnabled = true
+                    showToast("Posizione corrente non disponibile. Riprova tra qualche secondo.")
                 }
             }
         }
@@ -292,8 +334,9 @@ class MapFragment : Fragment() {
     }
 
     private fun configureMap(map: GoogleMap) {
-        map.uiSettings.isZoomControlsEnabled = true
+        map.uiSettings.isZoomControlsEnabled = false
         map.uiSettings.isMyLocationButtonEnabled = true
+        map.setPadding(0, MAP_TOP_PADDING_PX, 0, MAP_BOTTOM_PADDING_PX)
         enableMyLocation()
         map.setOnMarkerClickListener { marker ->
             val diaryId = marker.tag as? String ?: return@setOnMarkerClickListener false
@@ -471,6 +514,8 @@ class MapFragment : Fragment() {
         const val MARKER_IMAGE_SIZE_PX = 78
         const val MARKER_BORDER_WIDTH_PX = 5
         const val MARKER_SHADOW_WIDTH_PX = 3
+        const val MAP_TOP_PADDING_PX = 24
+        const val MAP_BOTTOM_PADDING_PX = 220
         const val DEFAULT_MARKER_ICON_KEY = "default_diary_cover"
     }
 }

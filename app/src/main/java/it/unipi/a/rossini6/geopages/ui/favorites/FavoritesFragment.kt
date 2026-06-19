@@ -15,6 +15,7 @@ import androidx.navigation.fragment.findNavController
 import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.di.AppModule
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 
 class FavoritesFragment : Fragment() {
 
@@ -30,6 +31,9 @@ class FavoritesFragment : Fragment() {
             val geoPagesApplication = application as GeoPagesApplication
             return geoPagesApplication.appModule
         }
+
+    private val loadingHost: GlobalLoadingHost?
+        get() = activity as? GlobalLoadingHost
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -57,9 +61,20 @@ class FavoritesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        loadingHost?.showGlobalLoading(getString(R.string.global_loading))
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             composeUiState.value = state
+            if (state.isLoading) {
+                loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+            } else {
+                loadingHost?.hideGlobalLoading()
+            }
         }
+    }
+
+    override fun onDestroyView() {
+        loadingHost?.hideGlobalLoading()
+        super.onDestroyView()
     }
 
     override fun onResume() {

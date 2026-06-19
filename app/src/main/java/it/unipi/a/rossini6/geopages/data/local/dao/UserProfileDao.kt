@@ -17,6 +17,9 @@ interface UserProfileDao {
     @Query("SELECT * FROM user_profiles WHERE lower(username) = lower(:username) LIMIT 1")
     suspend fun getByUsername(username: String): UserProfileEntity?
 
+    @Query("DELETE FROM user_profiles WHERE lower(username) = lower(:username) AND id != :currentUserId")
+    suspend fun deleteByUsernameExcept(username: String, currentUserId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(userProfile: UserProfileEntity)
 }

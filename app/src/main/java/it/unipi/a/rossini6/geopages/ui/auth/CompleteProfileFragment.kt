@@ -2,11 +2,15 @@ package it.unipi.a.rossini6.geopages.ui.auth
 
 import android.Manifest
 import android.app.DatePickerDialog
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,12 +27,14 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentCompleteProfileBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
+import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import java.util.Calendar
 import java.util.Locale
 
 class CompleteProfileFragment : Fragment() {
     private var _binding: FragmentCompleteProfileBinding? = null
     private val binding get() = _binding!!
+    private var isNavigatingAfterCompletion = false
 
     private val viewModel: CompleteProfileViewModel by viewModels {
         CompleteProfileViewModelFactory(appModule)
@@ -36,6 +42,9 @@ class CompleteProfileFragment : Fragment() {
 
     private val appModule: AppModule
         get() = (requireActivity().application as GeoPagesApplication).appModule
+
+    private val loadingHost: GlobalLoadingHost?
+        get() = activity as? GlobalLoadingHost
 
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -59,7 +68,8 @@ class CompleteProfileFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.completeProfileAvatar.setImageResource(R.drawable.ic_home_black_24dp)
+        setupKeyboardDismiss()
+        binding.completeProfileAvatar.setImageResource(R.drawable.ic_photo_20)
         binding.completeProfileUsername.doAfterTextChanged { text ->
             viewModel.onUsernameChanged(text?.toString().orEmpty())
         }
@@ -80,6 +90,8 @@ class CompleteProfileFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
             if (state.isCompleted) {
+                isNavigatingAfterCompletion = true
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
                 viewModel.onNavigationHandled()
                 findNavController().navigate(
                     R.id.navigation_map,
@@ -94,6 +106,9 @@ class CompleteProfileFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        if (!isNavigatingAfterCompletion) {
+            loadingHost?.hideGlobalLoading()
+        }
         _binding = null
         super.onDestroyView()
     }
@@ -115,7 +130,12 @@ class CompleteProfileFragment : Fragment() {
     }
 
     private fun renderState(state: CompleteProfileUiState) {
-        binding.completeProfileProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        if (state.isLoading) {
+            loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+        } else if (!state.isCompleted && !isNavigatingAfterCompletion) {
+            loadingHost?.hideGlobalLoading()
+        }
+
         binding.completeProfileSaveButton.isEnabled = !state.isLoading
         binding.completeProfileCameraButton.isEnabled = !state.isLoading
 
@@ -130,6 +150,56 @@ class CompleteProfileFragment : Fragment() {
         }
         state.avatarUri?.let(::showAvatar)
         state.errorMessage?.let(::showToast)
+    }
+
+    private fun setupKeyboardDismiss() {
+        installKeyboardDismissListener(binding.root)
+    }
+
+    private fun installKeyboardDismissListener(view: View) {
+        if (
+            view != binding.completeProfileUsername &&
+            view != binding.completeProfileFullName
+        ) {
+            view.setOnTouchListener { _, event ->
+                if (event.action == MotionEvent.ACTION_DOWN) {
+                    clearInputFocusIfTouchIsOutsideFocusedInput(event)
+                }
+                false
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                installKeyboardDismissListener(view.getChildAt(index))
+            }
+        }
+    }
+
+    private fun clearInputFocusIfTouchIsOutsideFocusedInput(event: MotionEvent) {
+        val focusedInput = requireActivity().currentFocus ?: return
+        if (
+            focusedInput != binding.completeProfileUsername &&
+            focusedInput != binding.completeProfileFullName
+        ) {
+            return
+        }
+
+        val inputBounds = Rect()
+        focusedInput.getGlobalVisibleRect(inputBounds)
+        if (!inputBounds.contains(event.rawX.toInt(), event.rawY.toInt())) {
+            clearInputFocusAndHideKeyboard()
+        }
+    }
+
+    private fun clearInputFocusAndHideKeyboard() {
+        binding.completeProfileUsername.clearFocus()
+        binding.completeProfileFullName.clearFocus()
+        requireActivity().currentFocus?.clearFocus()
+
+        val inputMethodManager =
+            requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        inputMethodManager.hideSoftInputFromWindow(binding.root.windowToken, 0)
     }
 
     private fun showBirthDatePicker() {
@@ -181,6 +251,8 @@ class CompleteProfileFragment : Fragment() {
 
     private fun showAvatar(uri: String) {
         _binding?.completeProfileAvatar?.apply {
+            imageTintList = null
+            clearColorFilter()
             setPadding(0, 0, 0, 0)
             scaleType = ImageView.ScaleType.CENTER_CROP
             setImageURI(android.net.Uri.parse(uri))

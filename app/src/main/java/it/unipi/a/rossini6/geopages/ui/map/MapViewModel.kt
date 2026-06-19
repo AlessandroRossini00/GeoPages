@@ -36,6 +36,7 @@ class MapViewModel(
     private val isRefreshing = MutableStateFlow(false)
     private val refreshError = MutableStateFlow<String?>(null)
     private var lastRefreshLocation: UserLocation? = null
+    private var pendingDiaryCreationLocation: UserLocation? = null
     var hasCompletedInitialMapLoad: Boolean = false
         private set
     private val _events = MutableSharedFlow<MapUiEvent>()
@@ -114,18 +115,13 @@ class MapViewModel(
         hasCompletedInitialMapLoad = true
     }
 
-    fun onCreateDiaryClicked() {
-        val location = userLocation.value
-        if (location == null) {
-            emitMessage("Posizione non disponibile. Attendi il GPS e riprova.")
-            return
-        }
-
+    fun onCreateDiaryClicked(location: UserLocation) {
         viewModelScope.launch {
             try {
                 if (ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST ||
                     canCreateDiaryHere(location.latitude, location.longitude)
                 ) {
+                    pendingDiaryCreationLocation = location
                     _events.emit(MapUiEvent.OpenDiaryCoverCamera)
                 } else {
                     _events.emit(MapUiEvent.ShowDiaryTooCloseDialog(DIARY_TOO_CLOSE_MESSAGE))
@@ -141,7 +137,7 @@ class MapViewModel(
     }
 
     fun createDiaryFromCover(coverImageUri: String) {
-        val location = userLocation.value
+        val location = pendingDiaryCreationLocation ?: userLocation.value
         if (location == null) {
             emitMessage("Posizione non disponibile. Attendi il GPS e riprova.")
             return
@@ -152,6 +148,7 @@ class MapViewModel(
                 if (!ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST &&
                     !canCreateDiaryHere(location.latitude, location.longitude)
                 ) {
+                    pendingDiaryCreationLocation = null
                     _events.emit(MapUiEvent.ShowDiaryTooCloseDialog(DIARY_TOO_CLOSE_MESSAGE))
                     return@launch
                 }
@@ -169,11 +166,13 @@ class MapViewModel(
                     ),
                 )
                 if (wasCreated) {
+                    pendingDiaryCreationLocation = null
                     _events.emit(MapUiEvent.ShowMessage("Diario creato."))
                 } else {
                     _events.emit(MapUiEvent.ShowMessage("Non e stato possibile creare il diario."))
                 }
             } catch (error: Exception) {
+                pendingDiaryCreationLocation = null
                 _events.emit(
                     MapUiEvent.ShowMessage(
                         error.message ?: "Errore durante la creazione del diario.",

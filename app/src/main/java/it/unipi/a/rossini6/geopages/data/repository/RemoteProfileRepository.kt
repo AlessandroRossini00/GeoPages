@@ -16,14 +16,10 @@ class RemoteProfileRepository(
     private val localProfileRepository: LocalProfileRepository,
 ) : ProfileRepository {
     override suspend fun getCurrentUser(): UserProfile? {
-        val hasLocalRemoteSession = authService.currentUser() != null
         val remoteUser = authService.validatedCurrentUser()
         if (remoteUser == null) {
-            return if (hasLocalRemoteSession) {
-                null
-            } else {
-                localProfileRepository.getCurrentUser()
-            }
+            localProfileRepository.clearCurrentUser()
+            return null
         }
 
         val remoteProfile = getRemoteProfileByIdOrNull(remoteUser.id)
@@ -58,7 +54,6 @@ class RemoteProfileRepository(
 
     override suspend fun getByUsername(username: String): UserProfile? =
         getRemoteProfileByUsernameOrNull(username.trim())
-            ?: localProfileRepository.getByUsername(username)
 
     override suspend fun getById(id: String): UserProfile? =
         localProfileRepository.getById(id)

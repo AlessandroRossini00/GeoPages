@@ -36,7 +36,7 @@ class LocationService(
 
         val lastKnownLocation = bestLastKnownLocation(providers)
         val freshLocation = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
-            requestSingleLocation(providers.first())
+            requestSingleLocation(providers)
         }
 
         val location = freshLocation ?: lastKnownLocation
@@ -44,6 +44,23 @@ class LocationService(
             LocationResult.Unavailable
         } else {
             LocationResult.Success(location.toUserLocation())
+        }
+    }
+
+    suspend fun getFreshCurrentLocation(): LocationResult {
+        if (!hasLocationPermission()) return LocationResult.PermissionMissing
+
+        val providers = enabledProviders()
+        if (providers.isEmpty()) return LocationResult.ProviderDisabled
+
+        val freshLocation = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
+            requestSingleLocation(providers)
+        }
+
+        return if (freshLocation == null) {
+            LocationResult.Unavailable
+        } else {
+            LocationResult.Success(freshLocation.toUserLocation())
         }
     }
 
@@ -84,39 +101,48 @@ class LocationService(
             )
     }
 
-    private suspend fun requestSingleLocation(provider: String): Location? {
+    private suspend fun requestSingleLocation(providers: List<String>): Location? {
         if (!hasLocationPermission()) return null
 
         return suspendCancellableCoroutine { continuation ->
-            val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    if (continuation.isActive) {
-                        continuation.resume(location)
+            val listeners = mutableListOf<LocationListener>()
+
+            fun cleanup() {
+                listeners.forEach(::removeLocationUpdates)
+            }
+
+            providers.forEach { provider ->
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        if (continuation.isActive) {
+                            continuation.resume(location)
+                        }
+                        cleanup()
                     }
-                    removeLocationUpdates(this)
+
+                    override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderDisabled(provider: String) = Unit
                 }
 
-                override fun onProviderEnabled(provider: String) = Unit
-                override fun onProviderDisabled(provider: String) = Unit
+                try {
+                    locationManager.requestLocationUpdates(
+                        provider,
+                        MIN_LOCATION_UPDATE_INTERVAL_MILLIS,
+                        MIN_LOCATION_UPDATE_DISTANCE_METERS,
+                        listener,
+                        Looper.getMainLooper(),
+                    )
+                    listeners += listener
+                } catch (_: SecurityException) {
+                    removeLocationUpdates(listener)
+                } catch (_: IllegalArgumentException) {
+                    removeLocationUpdates(listener)
+                }
             }
 
-            continuation.invokeOnCancellation {
-                removeLocationUpdates(listener)
-            }
+            continuation.invokeOnCancellation { cleanup() }
 
-            try {
-                locationManager.requestLocationUpdates(
-                    provider,
-                    MIN_LOCATION_UPDATE_INTERVAL_MILLIS,
-                    MIN_LOCATION_UPDATE_DISTANCE_METERS,
-                    listener,
-                    Looper.getMainLooper(),
-                )
-            } catch (_: SecurityException) {
-                removeLocationUpdates(listener)
-                if (continuation.isActive) continuation.resume(null)
-            } catch (_: IllegalArgumentException) {
-                removeLocationUpdates(listener)
+            if (listeners.isEmpty()) {
                 if (continuation.isActive) continuation.resume(null)
             }
         }

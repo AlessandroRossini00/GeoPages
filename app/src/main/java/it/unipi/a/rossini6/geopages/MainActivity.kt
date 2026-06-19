@@ -1,6 +1,7 @@
 package it.unipi.a.rossini6.geopages
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
@@ -252,21 +253,28 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
     }
 
     private fun updateBottomNavigationSelection(destinationId: Int) {
-        val selectedColor = ContextCompat.getColor(this, R.color.purple_500)
-        val unselectedColor = ContextCompat.getColor(this, R.color.black)
-
-        binding.navMapItem.setTextColor(
-            if (destinationId == R.id.navigation_map) selectedColor else unselectedColor
+        updateBottomNavigationItem(
+            item = binding.navMapItem,
+            isSelected = destinationId == R.id.navigation_map,
         )
-        binding.navMapItem.compoundDrawables.filterNotNull().forEach { drawable ->
-            drawable.setTint(if (destinationId == R.id.navigation_map) selectedColor else unselectedColor)
-        }
-
-        binding.navFavoritesItem.setTextColor(
-            if (destinationId == R.id.navigation_favorites) selectedColor else unselectedColor
+        updateBottomNavigationItem(
+            item = binding.navFavoritesItem,
+            isSelected = destinationId == R.id.navigation_favorites,
         )
-        binding.navFavoritesItem.compoundDrawables.filterNotNull().forEach { drawable ->
-            drawable.setTint(if (destinationId == R.id.navigation_favorites) selectedColor else unselectedColor)
+    }
+
+    private fun updateBottomNavigationItem(item: android.widget.TextView, isSelected: Boolean) {
+        val selectedColor = ContextCompat.getColor(this, R.color.md_primary)
+        val unselectedColor = ContextCompat.getColor(this, R.color.md_on_surface_variant)
+        val itemColor = if (isSelected) selectedColor else unselectedColor
+
+        item.setTextColor(itemColor)
+        item.background = ContextCompat.getDrawable(
+            this,
+            if (isSelected) R.drawable.bg_bottom_nav_selected else R.drawable.bg_bottom_nav_unselected,
+        )
+        item.compoundDrawables.filterNotNull().forEach { drawable ->
+            drawable.mutate().setTintList(ColorStateList.valueOf(itemColor))
         }
     }
 

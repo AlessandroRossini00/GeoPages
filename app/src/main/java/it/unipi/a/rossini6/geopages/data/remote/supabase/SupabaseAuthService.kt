@@ -26,7 +26,8 @@ class SupabaseAuthService(
         return try {
             client.auth.retrieveUserForCurrentSession(updateSession = true)
         } catch (_: HttpRequestException) {
-            localUser
+            client.auth.clearSession()
+            null
         } catch (_: HttpRequestTimeoutException) {
             localUser
         } catch (_: Exception) {

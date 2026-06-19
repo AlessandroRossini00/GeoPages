@@ -24,6 +24,12 @@ class LocalProfileRepository(
         userProfileDao.getByUsername(username.trim())?.toDomain()
 
     override suspend fun saveProfile(userProfile: UserProfile) {
+        if (userProfile.username.isNotBlank()) {
+            userProfileDao.deleteByUsernameExcept(
+                username = userProfile.username,
+                currentUserId = userProfile.id,
+            )
+        }
         userProfileDao.upsert(userProfile.toEntity())
     }
 

@@ -26,7 +26,10 @@ class CompleteProfileViewModel(
             val profile = currentProfile
             _uiState.value = CompleteProfileUiState(
                 isLoading = false,
-                username = profile?.username.orEmpty(),
+                username = profile
+                    ?.takeIf { it.isComplete }
+                    ?.username
+                    .orEmpty(),
                 fullName = profile?.fullName.orEmpty(),
                 birthDate = profile?.birthDate.orEmpty(),
                 avatarUri = profile?.avatarUri,

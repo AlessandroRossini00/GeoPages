@@ -23,6 +23,7 @@ import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 class RegisterFragment : Fragment() {
     private var _binding: FragmentRegisterBinding? = null
     private val binding get() = _binding!!
+    private var isNavigatingAfterAuth = false
 
     private val viewModel: AuthViewModel by viewModels {
         AuthViewModelFactory(appModule)
@@ -63,12 +64,16 @@ class RegisterFragment : Fragment() {
         viewModel.uiState.observe(viewLifecycleOwner) { state ->
             renderState(state)
             if (state.isAuthenticated) {
+                isNavigatingAfterAuth = true
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
                 viewModel.onNavigationHandled()
-                navigateToAuthGate()
+                navigateToMap()
             }
             if (state.requiresProfileCompletion) {
+                isNavigatingAfterAuth = true
+                loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
                 viewModel.onNavigationHandled()
-                navigateToAuthGate()
+                navigateToCompleteProfile()
             }
         }
     }
@@ -79,11 +84,19 @@ class RegisterFragment : Fragment() {
     }
 
     private fun renderState(state: AuthUiState) {
-        binding.registerProgress.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.registerProgress.visibility = View.GONE
+        if (state.isLoading || state.isAuthenticated || state.requiresProfileCompletion) {
+            loadingHost?.showGlobalLoading(getString(R.string.global_loading))
+        } else if (!isNavigatingAfterAuth) {
+            loadingHost?.hideGlobalLoading()
+        }
         binding.registerButton.isEnabled = !state.isLoading
         binding.registerLoginButton.isEnabled = !state.isLoading
 
-        state.errorMessage?.let(::showToast)
+        state.errorMessage?.let { message ->
+            loadingHost?.hideGlobalLoading()
+            showToast(message)
+        }
         state.successMessage?.let(::showToast)
     }
 
@@ -146,10 +159,22 @@ class RegisterFragment : Fragment() {
         }
     }
 
-    private fun navigateToAuthGate() {
-        loadingHost?.showGlobalLoadingImmediately(getString(R.string.global_loading))
+    private fun navigateToMap() {
         findNavController().navigate(
-            R.id.navigation_auth_gate,
+            R.id.navigation_map,
+            null,
+            navOptions {
+                popUpTo(R.id.navigation_register) {
+                    inclusive = true
+                }
+                launchSingleTop = true
+            },
+        )
+    }
+
+    private fun navigateToCompleteProfile() {
+        findNavController().navigate(
+            R.id.navigation_complete_profile,
             null,
             navOptions {
                 popUpTo(R.id.navigation_register) {
