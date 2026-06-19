@@ -21,6 +21,9 @@ import androidx.room.PrimaryKey
         Index(value = ["userId", "pageId"], unique = true),
     ],
 )
+/**
+ * Entity Room per favorite: descrive colonne, chiavi e indici locali.
+ */
 data class FavoriteEntity(
     @PrimaryKey val id: String,
     val userId: String,

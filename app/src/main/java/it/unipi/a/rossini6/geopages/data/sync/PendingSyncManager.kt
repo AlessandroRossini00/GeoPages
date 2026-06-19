@@ -3,7 +3,9 @@ package it.unipi.a.rossini6.geopages.data.sync
 import android.util.Log
 import it.unipi.a.rossini6.geopages.data.repository.LocalDiaryRepository
 import it.unipi.a.rossini6.geopages.data.repository.RemoteDiaryRepository
-
+/**
+ * Pending Sync Manager sincronizza i dati pendenti quando torna disponibile una sessione remota.
+ */
 class PendingSyncManager(
     private val localRepository: LocalDiaryRepository,
     private val remoteRepository: RemoteDiaryRepository,
@@ -14,6 +16,8 @@ class PendingSyncManager(
             error("Sessione Supabase non disponibile: sincronizzazione rimandata.")
         }
 
+        // Ogni gruppo viene sincronizzato separatamente: se una pagina fallisce,
+        // commenti o preferiti possono comunque essere tentati nello stesso giro.
         var hasFailure = false
         if (!syncDiaries()) hasFailure = true
         if (!syncPages()) hasFailure = true
@@ -31,6 +35,7 @@ class PendingSyncManager(
         localRepository.getPendingDiaries().forEach { diary ->
             runCatching {
                 val syncedDiary = remoteRepository.upsertDiary(diary)
+                // Il modello restituito puo contenere URI media normalizzati dopo upload.
                 localRepository.markDiarySynced(syncedDiary)
             }.onFailure { error ->
                 didSucceed = false

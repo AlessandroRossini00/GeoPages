@@ -9,6 +9,9 @@ import it.unipi.a.rossini6.geopages.data.local.entity.CommentEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+/**
+ * DAO Room per comment: espone query sospendibili e Flow osservabili.
+ */
 interface CommentDao {
     @Query("SELECT * FROM comments WHERE pageId = :pageId ORDER BY createdAt ASC")
     fun observeByPageId(pageId: String): Flow<List<CommentEntity>>

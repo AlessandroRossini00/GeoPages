@@ -4,6 +4,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+/**
+ * DTO Supabase per favorite: resta nel data layer e non arriva alla UI.
+ */
 data class FavoriteDto(
     val id: String,
     @SerialName("user_id")

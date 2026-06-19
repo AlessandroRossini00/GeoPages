@@ -10,7 +10,10 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.CompleteUserProfileUseCa
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.ProfileValidationError
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class CompleteProfileViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val completeUserProfile: CompleteUserProfileUseCase,

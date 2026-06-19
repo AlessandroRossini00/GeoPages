@@ -3,7 +3,9 @@ package it.unipi.a.rossini6.geopages.core.media
 import android.content.Context
 import android.media.MediaPlayer
 import android.net.Uri
-
+/**
+ * Audio Player gestisce file locali e riproduzione/registrazione dei media creati nell app.
+ */
 class AudioPlayer(
     private val context: Context,
 ) {

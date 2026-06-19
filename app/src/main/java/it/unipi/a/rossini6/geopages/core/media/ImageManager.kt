@@ -9,7 +9,9 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
-
+/**
+ * Oggetto singleton che gestisce file locali e riproduzione/registrazione dei media creati nell app.
+ */
 object ImageManager {
 
     data class LocalImage(

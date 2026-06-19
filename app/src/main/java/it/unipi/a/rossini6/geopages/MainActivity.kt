@@ -17,7 +17,9 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import it.unipi.a.rossini6.geopages.databinding.ActivityMainBinding
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
-
+/**
+ * Main Activity coordina navigazione principale, bottom navigation e loader globale dell app.
+ */
 class MainActivity : AppCompatActivity(), GlobalLoadingHost {
 
     private lateinit var binding: ActivityMainBinding
@@ -74,7 +76,6 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
                 R.id.navigation_map,
                 R.id.navigation_favorites -> showBottomNavigation()
 
-                R.id.navigation_create_diary,
                 R.id.navigation_create_page,
                 R.id.navigation_diary_detail,
                 R.id.navigation_auth_gate,
@@ -83,13 +84,6 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
                 R.id.navigation_complete_profile,
                 R.id.navigation_camera_capture,
                 R.id.navigation_page_detail -> hideMainNavigation()
-            }
-        }
-
-        binding.mainFab.setOnClickListener {
-            when (navController.currentDestination?.id) {
-                R.id.navigation_map,
-                R.id.navigation_favorites -> navController.navigate(R.id.navigation_create_diary)
             }
         }
 
@@ -126,6 +120,8 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
             return
         }
 
+        // Il loader globale appare con un piccolo delay: evita flash brutti
+        // quando una transizione o un caricamento dura pochissimo.
         if (!isGlobalLoadingShowScheduled) {
             isGlobalLoadingShowScheduled = true
             binding.root.postDelayed(
@@ -167,6 +163,8 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         if (elapsedMillis >= GLOBAL_LOADING_MIN_VISIBLE_MILLIS) {
             hideGlobalLoadingNow()
         } else if (!isGlobalLoadingHideScheduled) {
+            // Se il loader e gia comparso, resta visibile per un tempo minimo:
+            // l occhio percepisce meno "scatti" tra una schermata e l altra.
             isGlobalLoadingHideScheduled = true
             binding.root.postDelayed(
                 hideGlobalLoadingRunnable,
@@ -218,24 +216,12 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
         binding.globalLoadingOverlay.visibility = View.GONE
     }
 
-    private fun showMainNavigation(iconResId: Int, contentDescription: String) {
-        binding.bottomBar.visibility = View.VISIBLE
-        binding.mainFab.visibility = View.VISIBLE
-        binding.mainFab.isClickable = true
-        binding.mainFab.setImageResource(iconResId)
-        binding.mainFab.contentDescription = contentDescription
-    }
-
     private fun showBottomNavigation() {
         binding.bottomBar.visibility = View.VISIBLE
-        binding.mainFab.visibility = View.GONE
-        binding.mainFab.isClickable = false
     }
 
     private fun hideMainNavigation() {
         binding.bottomBar.visibility = View.GONE
-        binding.mainFab.visibility = View.GONE
-        binding.mainFab.isClickable = false
     }
 
     private fun androidx.navigation.NavController.navigateToTopLevelDestination(destinationId: Int) {
@@ -281,6 +267,8 @@ class MainActivity : AppCompatActivity(), GlobalLoadingHost {
     private fun handleAuthDeeplink(intent: Intent) {
         if (!intent.isAuthCallback()) return
 
+        // Durante il ritorno dal browser/OAuth mostriamo subito il loader
+        // per non far riapparire Login/AuthGate mentre Supabase ricostruisce la sessione.
         showGlobalLoadingImmediately(getString(R.string.global_loading))
 
         val appModule = (application as GeoPagesApplication).appModule

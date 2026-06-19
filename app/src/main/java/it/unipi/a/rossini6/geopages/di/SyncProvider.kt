@@ -16,7 +16,10 @@ import it.unipi.a.rossini6.geopages.data.repository.RemoteDiaryRepository
 import it.unipi.a.rossini6.geopages.data.sync.PendingSyncManager
 import it.unipi.a.rossini6.geopages.workers.SyncWorker
 import java.util.concurrent.TimeUnit
-
+/**
+ * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class SyncProvider(
     context: Context,
     private val supabaseClientProvider: SupabaseClientProvider?,

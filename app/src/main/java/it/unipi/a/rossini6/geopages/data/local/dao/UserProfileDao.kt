@@ -7,6 +7,9 @@ import androidx.room.Query
 import it.unipi.a.rossini6.geopages.data.local.entity.UserProfileEntity
 
 @Dao
+/**
+ * DAO Room per user profile: espone query sospendibili e Flow osservabili.
+ */
 interface UserProfileDao {
     @Query("SELECT * FROM user_profiles ORDER BY createdAt DESC LIMIT 1")
     suspend fun getCurrentUser(): UserProfileEntity?

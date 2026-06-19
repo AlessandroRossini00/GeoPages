@@ -10,7 +10,9 @@ import java.io.FileOutputStream
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
+/**
+ * Supabase Storage Service isola le chiamate Supabase dietro un servizio dedicato.
+ */
 class SupabaseStorageService(
     private val context: Context,
     private val client: SupabaseClient,
@@ -83,10 +85,14 @@ class SupabaseStorageService(
         imageUri: String,
         errorMessage: String,
     ): String {
+        // Se il valore e gia remoto, non ricarichiamo lo stesso file:
+        // questo rende idempotenti i retry della sincronizzazione.
         if (imageUri.startsWith("http://") || imageUri.startsWith("https://")) {
             return imageUri
         }
 
+        // Le foto nascono come content/file URI locali: leggiamo i byte tramite
+        // ContentResolver cosi funziona sia con FileProvider sia con URI interni.
         val bytes = withContext(Dispatchers.IO) {
             context.contentResolver.openInputStream(Uri.parse(imageUri))?.use { input ->
                 input.readBytes()

@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+/**
+ * ViewModel che gestisce il dettaglio diario e la timeline delle pagine.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class DiaryDetailViewModel(
     private val diaryId: String?,
     private val getCurrentUser: GetCurrentUserUseCase,

@@ -10,6 +10,9 @@ import androidx.room.PrimaryKey
         Index(value = ["createdBy"]),
     ],
 )
+/**
+ * Entity Room per diary: descrive colonne, chiavi e indici locali.
+ */
 data class DiaryEntity(
     @PrimaryKey val id: String,
     val createdBy: String,

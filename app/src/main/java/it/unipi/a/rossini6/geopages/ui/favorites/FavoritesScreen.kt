@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import it.unipi.a.rossini6.geopages.R
 
 @Composable
+/**
+ * Funzione di supporto usata da gestisce la lista delle pagine preferite.
+ */
 fun FavoritesScreen(
     state: FavoritesUiState,
     title: String,

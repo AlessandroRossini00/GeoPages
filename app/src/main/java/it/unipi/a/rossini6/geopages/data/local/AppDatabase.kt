@@ -40,6 +40,9 @@ abstract class AppDatabase : RoomDatabase() {
 
         @Volatile
         private var instance: AppDatabase? = null
+/**
+ * Funzione di supporto usata da gestisce persistenza locale e stato necessario all uso offline.
+ */
 
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {

@@ -30,7 +30,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce dettaglio pagina, commenti e preferiti.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class PageDetailViewModel(
     private val pageId: String?,
     private val getOrCreateLocalUser: GetOrCreateLocalUserUseCase,

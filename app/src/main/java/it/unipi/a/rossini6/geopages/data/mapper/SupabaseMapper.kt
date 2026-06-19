@@ -11,6 +11,9 @@ import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
 
+/**
+ * Mapper tra rappresentazioni diverse dello stesso dato, cosi ogni layer resta isolato.
+ */
 fun UserProfileDto.toDomain(): UserProfile =
     UserProfile(
         id = id,

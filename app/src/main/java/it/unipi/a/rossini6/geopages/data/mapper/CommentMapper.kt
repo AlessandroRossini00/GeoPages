@@ -4,6 +4,9 @@ import it.unipi.a.rossini6.geopages.data.local.entity.CommentEntity
 import it.unipi.a.rossini6.geopages.data.local.SyncStatus
 import it.unipi.a.rossini6.geopages.domain.model.Comment
 
+/**
+ * Mapper tra rappresentazioni diverse dello stesso dato, cosi ogni layer resta isolato.
+ */
 fun CommentEntity.toDomain(): Comment =
     Comment(
         id = id,

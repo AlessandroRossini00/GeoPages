@@ -6,7 +6,10 @@ import it.unipi.a.rossini6.geopages.data.mapper.toDomain
 import it.unipi.a.rossini6.geopages.data.mapper.toEntity
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
 import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
-
+/**
+ * Repository che coordina sorgenti locali/remoto e implementa il contratto del dominio.
+ * Tiene il resto dell app separato dai dettagli di persistenza e rete.
+ */
 class LocalProfileRepository(
     private val userProfileDao: UserProfileDao,
     private val currentUserStore: CurrentUserStore,

@@ -24,7 +24,10 @@ import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
-
+/**
+ * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class RepositoryProvider(
     context: Context,
     private val database: AppDatabase,

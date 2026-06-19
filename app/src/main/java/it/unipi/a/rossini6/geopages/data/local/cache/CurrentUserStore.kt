@@ -1,7 +1,9 @@
 package it.unipi.a.rossini6.geopages.data.local.cache
 
 import android.content.Context
-
+/**
+ * Current User Store gestisce persistenza locale e stato necessario all uso offline.
+ */
 class CurrentUserStore(
     context: Context,
 ) {

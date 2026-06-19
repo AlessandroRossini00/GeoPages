@@ -4,7 +4,9 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-
+/**
+ * Oggetto singleton che gestisce posizione, distanza e risultati legati alla geolocalizzazione.
+ */
 object DistanceCalculator {
     private const val EARTH_RADIUS_METERS = 6_371_000.0
 

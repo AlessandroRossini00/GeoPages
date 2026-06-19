@@ -4,6 +4,9 @@ import it.unipi.a.rossini6.geopages.data.local.entity.DiaryPageEntity
 import it.unipi.a.rossini6.geopages.data.local.SyncStatus
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 
+/**
+ * Mapper tra rappresentazioni diverse dello stesso dato, cosi ogni layer resta isolato.
+ */
 fun DiaryPageEntity.toDomain(): DiaryPage =
     DiaryPage(
         id = id,

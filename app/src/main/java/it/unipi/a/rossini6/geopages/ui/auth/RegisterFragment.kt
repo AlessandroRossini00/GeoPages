@@ -19,7 +19,10 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentRegisterBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
-
+/**
+ * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class RegisterFragment : Fragment() {
     private var _binding: FragmentRegisterBinding? = null
     private val binding get() = _binding!!

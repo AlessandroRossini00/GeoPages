@@ -1,5 +1,7 @@
 package it.unipi.a.rossini6.geopages.domain.usecase.auth
-
+/**
+ * Enumerazione usata per rappresentare stati finiti e leggibili nel flusso profile validation error.
+ */
 enum class ProfileValidationError {
     USERNAME_EMPTY,
     USERNAME_TOO_SHORT,

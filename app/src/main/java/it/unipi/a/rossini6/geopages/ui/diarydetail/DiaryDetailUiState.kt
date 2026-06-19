@@ -1,7 +1,9 @@
 package it.unipi.a.rossini6.geopages.ui.diarydetail
 
 import it.unipi.a.rossini6.geopages.ui.common.SyncStatusUiModel
-
+/**
+ * Stato immutabile osservato dalla schermata: raccoglie dati, loading ed eventuali errori.
+ */
 data class DiaryDetailUiState(
     val isLoading: Boolean = false,
     val diaryId: String? = null,

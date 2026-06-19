@@ -22,7 +22,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce la schermata di creazione pagina e le sue regole di salvataggio.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class CreatePageViewModel(
     private val diaryId: String?,
     private val locationService: LocationService,
@@ -56,6 +59,8 @@ class CreatePageViewModel(
 
             when (val lastKnownResult = locationService.getLastKnownLocation()) {
                 is LocationResult.Success -> {
+                    // Mostriamo subito la UI usando l ultima posizione nota,
+                    // poi aggiorniamo in background per ridurre la sensazione di attesa.
                     val lastKnownLocation = lastKnownResult.location
                     userLocation = lastKnownLocation
                     refreshRules(loadedDiary)
@@ -138,6 +143,8 @@ class CreatePageViewModel(
 
         if (state.isSaving || state.isLoading) return
 
+        // Validazioni lato UI prima di costruire il modello: danno feedback
+        // immediato e riducono chiamate inutili agli use case.
         when {
             state.canWritePageHere == false -> {
                 _uiState.value = state.copy(errorMessage = "Devi essere vicino al diario per scrivere una pagina.")
@@ -169,6 +176,8 @@ class CreatePageViewModel(
                 }
 
                 val user = getOrCreateLocalUser()
+                // La data pagina e separata da createdAt: serve per applicare
+                // il vincolo "una pagina al giorno" indipendentemente dall ora.
                 val page = DiaryPage(
                     id = IdGenerator.generateId(),
                     diaryId = currentDiary.id,

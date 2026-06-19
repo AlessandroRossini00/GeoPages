@@ -7,6 +7,7 @@
     android:background="?attr/colorSurface"
     tools:context=".ui.createpage.CreatePageFragment">
 
+    <!-- Contenuto scrollabile: testo, media opzionali e feedback di disponibilita. -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/create_page_scroll"
         android:layout_width="0dp"

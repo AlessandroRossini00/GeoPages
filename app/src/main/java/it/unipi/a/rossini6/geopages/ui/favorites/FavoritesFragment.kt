@@ -16,7 +16,10 @@ import it.unipi.a.rossini6.geopages.GeoPagesApplication
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
-
+/**
+ * Fragment che gestisce la lista delle pagine preferite.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class FavoritesFragment : Fragment() {
 
     private val composeUiState = mutableStateOf(FavoritesUiState(isLoading = true))

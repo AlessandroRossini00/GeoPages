@@ -8,7 +8,9 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.ItemDiaryPageBinding
-
+/**
+ * Adapter RecyclerView che traduce i modelli UI in righe visibili e cliccabili.
+ */
 class DiaryPagesAdapter(
     private val onPageClick: (String) -> Unit,
 ) : ListAdapter<DiaryPageUiModel, DiaryPagesAdapter.PageViewHolder>(PageDiffCallback) {

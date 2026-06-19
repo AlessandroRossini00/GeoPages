@@ -2,7 +2,9 @@ package it.unipi.a.rossini6.geopages.ui.common
 
 import android.content.Context
 import androidx.annotation.StringRes
-
+/**
+ * UI Text contiene modelli ed eventi UI condivisi tra schermate.
+ */
 sealed class UiText {
 
     data class DynamicString(val value: String) : UiText()

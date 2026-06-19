@@ -11,7 +11,9 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
-
+/**
+ * Location Service gestisce posizione, distanza e risultati legati alla geolocalizzazione.
+ */
 class LocationService(
     private val context: Context,
 ) {
@@ -34,6 +36,8 @@ class LocationService(
         val providers = enabledProviders()
         if (providers.isEmpty()) return LocationResult.ProviderDisabled
 
+        // Usata quando la UI deve essere rapida: prova una posizione fresca,
+        // ma se il GPS e lento ricade sulla migliore posizione gia nota.
         val lastKnownLocation = bestLastKnownLocation(providers)
         val freshLocation = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
             requestSingleLocation(providers)
@@ -53,6 +57,8 @@ class LocationService(
         val providers = enabledProviders()
         if (providers.isEmpty()) return LocationResult.ProviderDisabled
 
+        // Usata per azioni sensibili alla posizione, come creare un diario:
+        // non accetta fallback vecchi per evitare di salvare coordinate lontane.
         val freshLocation = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
             requestSingleLocation(providers)
         }
@@ -114,6 +120,8 @@ class LocationService(
             providers.forEach { provider ->
                 val listener = object : LocationListener {
                     override fun onLocationChanged(location: Location) {
+                        // Vince il primo provider che risponde. Dopo la prima posizione
+                        // puliamo tutti i listener per non consumare batteria inutilmente.
                         if (continuation.isActive) {
                             continuation.resume(location)
                         }

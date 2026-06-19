@@ -4,6 +4,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+/**
+ * DTO Supabase per diary: resta nel data layer e non arriva alla UI.
+ */
 data class DiaryDto(
     val id: String,
     @SerialName("created_by")

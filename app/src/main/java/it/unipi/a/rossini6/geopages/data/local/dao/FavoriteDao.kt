@@ -11,6 +11,9 @@ import it.unipi.a.rossini6.geopages.data.local.entity.FavoriteEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+/**
+ * DAO Room per favorite: espone query sospendibili e Flow osservabili.
+ */
 interface FavoriteDao {
     @Query("SELECT * FROM favorites WHERE userId = :userId AND pageId = :pageId LIMIT 1")
     suspend fun getByUserAndPage(userId: String, pageId: String): FavoriteEntity?

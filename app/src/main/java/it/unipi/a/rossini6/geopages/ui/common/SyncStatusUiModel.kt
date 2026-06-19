@@ -1,7 +1,9 @@
 package it.unipi.a.rossini6.geopages.ui.common
 
 import it.unipi.a.rossini6.geopages.domain.model.SyncStatus
-
+/**
+ * Modello gia preparato per la UI, con valori formattati o flag pronti per il rendering.
+ */
 data class SyncStatusUiModel(
     val pendingCount: Int = 0,
     val isOffline: Boolean = false,

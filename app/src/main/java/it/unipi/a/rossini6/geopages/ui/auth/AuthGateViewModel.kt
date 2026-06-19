@@ -6,7 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class AuthGateViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
 ) : ViewModel() {

@@ -13,7 +13,9 @@ import io.github.jan.supabase.postgrest.from
 import it.unipi.a.rossini6.geopages.data.remote.dto.UserProfileDto
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import java.util.Locale
-
+/**
+ * Supabase Auth Service isola le chiamate Supabase dietro un servizio dedicato.
+ */
 class SupabaseAuthService(
     private val client: SupabaseClient,
 ) {
@@ -26,9 +28,12 @@ class SupabaseAuthService(
         return try {
             client.auth.retrieveUserForCurrentSession(updateSession = true)
         } catch (error: HttpRequestException) {
+            // Offline non significa logout: se la sessione locale esiste,
+            // la manteniamo e lasciamo l app funzionare con i dati Room.
             if (error.isNetworkUnavailable()) {
                 return localUser
             }
+            // Errori remoti reali invalidano la sessione per evitare accessi fantasma.
             client.auth.clearSession()
             null
         } catch (_: HttpRequestTimeoutException) {
@@ -103,6 +108,8 @@ class SupabaseAuthService(
     private suspend fun prepareAuthSession() {
         client.auth.awaitInitialization()
         if (client.auth.currentSessionOrNull() == null) {
+            // Supabase conserva la sessione su storage: al riavvio va ricaricata
+            // prima di decidere se mandare l utente al login.
             runCatching { client.auth.loadFromStorage() }
         }
     }

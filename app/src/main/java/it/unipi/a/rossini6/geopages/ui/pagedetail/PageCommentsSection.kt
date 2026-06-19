@@ -21,6 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
+/**
+ * Funzione di supporto usata da gestisce dettaglio pagina, commenti e preferiti.
+ */
 fun PageCommentsSection(
     comments: List<CommentUiModel>,
 ) {

@@ -18,7 +18,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce la lista delle pagine preferite.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class FavoritesViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val getUserProfileById: GetUserProfileByIdUseCase,

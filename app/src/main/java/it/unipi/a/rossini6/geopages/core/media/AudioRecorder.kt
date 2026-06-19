@@ -6,7 +6,9 @@ import android.media.MediaRecorder
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
-
+/**
+ * Audio Recorder gestisce file locali e riproduzione/registrazione dei media creati nell app.
+ */
 class AudioRecorder(
     private val context: Context,
 ) {

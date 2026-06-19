@@ -30,7 +30,10 @@ import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import java.util.Calendar
 import java.util.Locale
-
+/**
+ * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class CompleteProfileFragment : Fragment() {
     private var _binding: FragmentCompleteProfileBinding? = null
     private val binding get() = _binding!!

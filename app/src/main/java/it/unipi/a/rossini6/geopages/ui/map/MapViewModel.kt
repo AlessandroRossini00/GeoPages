@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce mappa, marker e creazione diario dalla posizione corrente.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class MapViewModel(
     diaryRepository: DiaryRepository,
     private val refreshDiaries: RefreshDiariesUseCase,
@@ -52,6 +55,8 @@ class MapViewModel(
             val nearbyDiaries = if (location == null) {
                 diaries
             } else {
+                // La mappa mostra solo i diari nel raggio configurato rispetto
+                // alla posizione nota dell utente, evitando una UI troppo affollata.
                 diaries.filter { diary ->
                     DistanceCalculator.distanceMeters(
                         startLatitude = location.latitude,
@@ -97,6 +102,8 @@ class MapViewModel(
         userLocation.value = location
 
         val previousRefreshLocation = lastRefreshLocation
+        // Scarichiamo diari remoti solo se l utente si e spostato abbastanza:
+        // cosi muovere leggermente la mappa/posizione non scatena refresh continui.
         val shouldRefresh = previousRefreshLocation == null ||
             DistanceCalculator.distanceMeters(
                 startLatitude = previousRefreshLocation.latitude,
@@ -121,6 +128,8 @@ class MapViewModel(
                 if (ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST ||
                     canCreateDiaryHere(location.latitude, location.longitude)
                 ) {
+                    // La posizione viene congelata prima di aprire la camera:
+                    // il diario verra creato nel punto verificato, non in uno successivo.
                     pendingDiaryCreationLocation = location
                     _events.emit(MapUiEvent.OpenDiaryCoverCamera)
                 } else {
@@ -145,6 +154,8 @@ class MapViewModel(
 
         viewModelScope.launch {
             try {
+                // Ricontrollo finale: se mentre la camera era aperta e comparso
+                // un diario vicino, evitiamo comunque la creazione duplicata.
                 if (!ALLOW_NEARBY_DIARY_CREATION_FOR_CAMERA_TEST &&
                     !canCreateDiaryHere(location.latitude, location.longitude)
                 ) {

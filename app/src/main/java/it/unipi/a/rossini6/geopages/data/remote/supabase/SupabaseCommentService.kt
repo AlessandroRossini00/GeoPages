@@ -3,7 +3,9 @@ package it.unipi.a.rossini6.geopages.data.remote.supabase
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import it.unipi.a.rossini6.geopages.data.remote.dto.CommentDto
-
+/**
+ * Supabase Comment Service isola le chiamate Supabase dietro un servizio dedicato.
+ */
 class SupabaseCommentService(
     private val client: SupabaseClient,
 ) {

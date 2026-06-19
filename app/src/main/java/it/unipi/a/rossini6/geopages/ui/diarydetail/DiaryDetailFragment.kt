@@ -23,7 +23,10 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
-
+/**
+ * Fragment che gestisce il dettaglio diario e la timeline delle pagine.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class DiaryDetailFragment : Fragment() {
 
     private var _binding: FragmentDiaryDetailBinding? = null

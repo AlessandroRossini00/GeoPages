@@ -27,7 +27,10 @@ import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import kotlinx.coroutines.launch
-
+/**
+ * Fragment che gestisce dettaglio pagina, commenti e preferiti.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class PageDetailFragment : Fragment() {
 
     private var _binding: FragmentPageDetailBinding? = null

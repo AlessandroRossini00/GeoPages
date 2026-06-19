@@ -4,7 +4,10 @@ import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseAuthService
 import it.unipi.a.rossini6.geopages.domain.model.UserProfile
 import it.unipi.a.rossini6.geopages.domain.repository.AuthRepository
 import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
-
+/**
+ * Repository che coordina sorgenti locali/remoto e implementa il contratto del dominio.
+ * Tiene il resto dell app separato dai dettagli di persistenza e rete.
+ */
 class RemoteAuthRepository(
     private val authService: SupabaseAuthService,
     private val profileRepository: ProfileRepository,

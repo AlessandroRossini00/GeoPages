@@ -39,7 +39,10 @@ import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
-
+/**
+ * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class UseCaseProvider(
     private val networkMonitor: NetworkMonitor,
     private val authRepository: AuthRepository,

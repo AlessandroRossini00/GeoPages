@@ -7,7 +7,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
-
+/**
+ * Google Credential Service incapsula il supporto a Google Sign-In nativo e ai risultati delle credenziali.
+ */
 class GoogleCredentialService(
     private val webClientId: String,
 ) {

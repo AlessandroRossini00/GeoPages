@@ -10,7 +10,10 @@ import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import java.util.Locale
-
+/**
+ * Repository che coordina sorgenti locali/remoto e implementa il contratto del dominio.
+ * Tiene il resto dell app separato dai dettagli di persistenza e rete.
+ */
 class RemoteProfileRepository(
     private val authService: SupabaseAuthService,
     private val storageService: SupabaseStorageService,
@@ -21,9 +24,13 @@ class RemoteProfileRepository(
         val remoteUser = authService.validatedCurrentUser()
         if (remoteUser == null) {
             val localUser = localProfileRepository.getCurrentUser()
+            // L app e offline-first dopo il primo login: se non c e rete ma
+            // esiste un profilo locale, AuthGate deve far entrare l utente.
             if (!networkMonitor.isCurrentlyOnline() && localUser != null) {
                 return localUser
             }
+            // Se invece siamo online e Supabase non valida la sessione,
+            // il profilo locale non basta: l utente deve tornare al login.
             localProfileRepository.clearCurrentUser()
             return null
         }
@@ -84,6 +91,8 @@ class RemoteProfileRepository(
             localProfileRepository.setCurrentUser(remoteProfile.id)
             authService.upsertProfile(remoteProfile.toDto())
         }.onFailure { error ->
+            // Il salvataggio locale e gia avvenuto. Se manca solo la rete,
+            // non blocchiamo l utente: la parte remota verra riprovata quando possibile.
             if (!error.isNetworkUnavailable()) {
                 throw error
             }

@@ -13,7 +13,10 @@ import it.unipi.a.rossini6.geopages.domain.model.Diary
 import it.unipi.a.rossini6.geopages.domain.model.DiaryPage
 import it.unipi.a.rossini6.geopages.domain.model.Favorite
 import kotlin.math.cos
-
+/**
+ * Repository che coordina sorgenti locali/remoto e implementa il contratto del dominio.
+ * Tiene il resto dell app separato dai dettagli di persistenza e rete.
+ */
 class RemoteDiaryRepository(
     private val diaryService: SupabaseDiaryService,
     private val pageService: SupabasePageService,
@@ -59,10 +62,13 @@ class RemoteDiaryRepository(
             diaryId = diary.id,
             coverImageUri = diary.coverImageUri,
         )
+        // Sul remoto salviamo URL pubblici, mentre la UI Android preferisce URI locali.
         val remoteDiary = diary.copy(coverImageUri = remoteCoverImageUrl)
         diaryService.upsertDiary(
             remoteDiary.toDto(),
         )
+        // Dopo upload riscarichiamo/normalizziamo in cache locale, cosi ImageView
+        // continua a usare setImageURI senza dover gestire direttamente URL web.
         val localCoverImageUri = runCatching {
             storageService.downloadDiaryCover(
                 diaryId = diary.id,
@@ -90,6 +96,8 @@ class RemoteDiaryRepository(
         pageService.upsertPage(
             remotePage.toDto(),
         )
+        // Anche per le pagine manteniamo un URI locale quando possibile,
+        // ma il DTO inviato a Supabase contiene l URL remoto.
         val localImageUri = remoteImageUrl?.let { imageUrl ->
             runCatching {
                 storageService.downloadPageImage(

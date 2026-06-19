@@ -3,7 +3,9 @@ package it.unipi.a.rossini6.geopages.ui.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import it.unipi.a.rossini6.geopages.di.AppModule
-
+/**
+ * Auth View Model Factory gestisce il flusso UI di autenticazione e completamento profilo.
+ */
 class AuthViewModelFactory(
     private val appModule: AppModule,
 ) : ViewModelProvider.Factory {

@@ -23,7 +23,10 @@ import it.unipi.a.rossini6.geopages.databinding.FragmentCameraCaptureBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
+/**
+ * Fragment che gestisce la fotocamera interna e restituisce immagini confermate dall utente.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class CameraCaptureFragment : Fragment() {
     private var _binding: FragmentCameraCaptureBinding? = null
     private val binding get() = _binding!!

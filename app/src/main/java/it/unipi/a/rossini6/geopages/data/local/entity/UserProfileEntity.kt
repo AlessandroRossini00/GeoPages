@@ -10,6 +10,9 @@ import androidx.room.PrimaryKey
         Index(value = ["username"], unique = true),
     ],
 )
+/**
+ * Entity Room per user profile: descrive colonne, chiavi e indici locali.
+ */
 data class UserProfileEntity(
     @PrimaryKey val id: String,
     val username: String,

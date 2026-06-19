@@ -45,7 +45,10 @@ import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.min
 import kotlinx.coroutines.launch
-
+/**
+ * Fragment che gestisce mappa, marker e creazione diario dalla posizione corrente.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class MapFragment : Fragment() {
 
     private var _binding: FragmentMapsBinding? = null
@@ -175,6 +178,8 @@ class MapFragment : Fragment() {
         savedStateHandle
             .getLiveData<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
             .observe(viewLifecycleOwner) { imageUri ->
+                // Il risultato camera passa dal back stack entry: va rimosso
+                // subito per non riusare la stessa foto dopo rotazioni o ritorni.
                 savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_URI)
                 savedStateHandle.remove<String>(CameraCaptureFragment.RESULT_IMAGE_FILE_PATH)
                 viewModel.createDiaryFromCover(imageUri)
@@ -209,6 +214,8 @@ class MapFragment : Fragment() {
         binding.mapCreateDiaryButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
+            // Per creare un diario usiamo solo una posizione fresca: la mappa
+            // puo mostrare last-known, ma il salvataggio deve essere preciso.
             when (val result = locationService.getFreshCurrentLocation()) {
                 is LocationResult.Success -> {
                     binding.mapCreateDiaryButton.isEnabled = true

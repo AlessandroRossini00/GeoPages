@@ -13,7 +13,10 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleIdTokenU
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignInWithGoogleUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.SignUpUseCase
 import kotlinx.coroutines.launch
-
+/**
+ * ViewModel che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ */
 class AuthViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val isRemoteAuthAvailable: IsRemoteAuthAvailableUseCase,

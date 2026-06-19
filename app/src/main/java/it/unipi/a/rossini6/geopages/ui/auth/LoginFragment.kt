@@ -23,7 +23,10 @@ import it.unipi.a.rossini6.geopages.databinding.FragmentLoginBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import kotlinx.coroutines.launch
-
+/**
+ * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class LoginFragment : Fragment() {
     private var _binding: FragmentLoginBinding? = null
     private val binding get() = _binding!!

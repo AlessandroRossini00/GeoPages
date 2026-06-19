@@ -5,6 +5,7 @@
     android:id="@+id/mobile_navigation"
     app:startDestination="@+id/navigation_auth_gate">
 
+    <!-- AuthGate decide la prima destinazione: login, completamento profilo o mappa. -->
     <fragment
         android:id="@+id/navigation_auth_gate"
         android:name="it.unipi.a.rossini6.geopages.ui.auth.AuthGateFragment"
@@ -29,6 +30,7 @@
         android:label="@string/title_complete_profile"
         tools:layout="@layout/fragment_complete_profile" />
 
+    <!-- Camera riusabile: profilo, copertina diario e foto pagina passano tutte da qui. -->
     <fragment
         android:id="@+id/navigation_camera_capture"
         android:name="it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment"
@@ -51,12 +53,6 @@
         android:name="it.unipi.a.rossini6.geopages.ui.diarydetail.DiaryDetailFragment"
         android:label="@string/title_diary_detail"
         tools:layout="@layout/fragment_diary_detail" />
-
-    <fragment
-        android:id="@+id/navigation_create_diary"
-        android:name="it.unipi.a.rossini6.geopages.ui.creatediary.CreateDiaryFragment"
-        android:label="@string/title_create_diary"
-        tools:layout="@layout/fragment_create_diary" />
 
     <fragment
         android:id="@+id/navigation_create_page"

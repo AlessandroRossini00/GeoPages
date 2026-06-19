@@ -11,7 +11,10 @@ import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-
+/**
+ * Repository che coordina sorgenti locali/remoto e implementa il contratto del dominio.
+ * Tiene il resto dell app separato dai dettagli di persistenza e rete.
+ */
 class OfflineFirstDiaryRepository(
     private val localRepository: LocalDiaryRepository,
     private val remoteRepository: RemoteDiaryRepository,
@@ -52,6 +55,8 @@ class OfflineFirstDiaryRepository(
         val localDiary = localRepository.getDiaryById(id)
         if (localDiary != null) return localDiary
 
+        // Fallback remoto solo se il dato non e ancora in Room. La UI resta
+        // local-first e non aspetta il network quando il dato locale esiste.
         return runCatching {
             remoteRepository.getDiaryById(id)
         }.getOrNull()?.also { remoteDiary ->
@@ -60,12 +65,15 @@ class OfflineFirstDiaryRepository(
     }
 
     override suspend fun createDiary(diary: Diary) {
+        // Prima salva in Room: l utente vede subito il dato anche offline.
         localRepository.createDiary(diary)
         runCatching {
             remoteRepository.upsertDiary(diary)
         }.onSuccess { syncedDiary ->
+            // Dopo upload/sync aggiorniamo anche eventuali URI media normalizzati.
             localRepository.markDiarySynced(syncedDiary)
         }.onFailure {
+            // Non falliamo l azione utente: scheduliamo un retry con WorkManager.
             requestSync()
         }
     }
@@ -92,6 +100,7 @@ class OfflineFirstDiaryRepository(
     }
 
     override suspend fun addPage(page: DiaryPage) {
+        // Stesso schema del diario: commit locale immediato, sync remota best-effort.
         localRepository.addPage(page)
         runCatching {
             remoteRepository.upsertPage(page)
@@ -166,6 +175,8 @@ class OfflineFirstDiaryRepository(
     override suspend fun refreshFavoritePages(userId: String) {
         refreshBestEffort("favorites for user $userId") {
             val favorites = remoteRepository.getFavorites(userId)
+            // I preferiti remoti contengono gli id pagina: scarichiamo anche
+            // pagine e diari necessari per poter renderizzare la lista offline.
             val pages = favorites
                 .mapNotNull { favorite -> remoteRepository.getPageById(favorite.pageId) }
                 .distinctBy { page -> page.id }

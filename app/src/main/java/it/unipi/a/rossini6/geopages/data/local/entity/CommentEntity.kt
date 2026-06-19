@@ -20,6 +20,9 @@ import androidx.room.PrimaryKey
         Index(value = ["authorId"]),
     ],
 )
+/**
+ * Entity Room per comment: descrive colonne, chiavi e indici locali.
+ */
 data class CommentEntity(
     @PrimaryKey val id: String,
     val pageId: String,

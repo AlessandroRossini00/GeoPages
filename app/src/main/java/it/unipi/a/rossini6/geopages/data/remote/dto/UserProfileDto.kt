@@ -4,6 +4,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+/**
+ * DTO Supabase per user profile: resta nel data layer e non arriva alla UI.
+ */
 data class UserProfileDto(
     val id: String,
     val username: String,

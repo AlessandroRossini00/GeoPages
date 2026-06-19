@@ -7,7 +7,10 @@ import it.unipi.a.rossini6.geopages.core.location.DistanceCalculator
 import it.unipi.a.rossini6.geopages.domain.model.Diary
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-
+/**
+ * Use case che racchiude una regola applicativa riusabile dai ViewModel.
+ * I ViewModel lo usano per non duplicare regole applicative nella UI.
+ */
 class GetNearbyDiariesUseCase(
     private val diaryRepository: DiaryRepository,
 ) {

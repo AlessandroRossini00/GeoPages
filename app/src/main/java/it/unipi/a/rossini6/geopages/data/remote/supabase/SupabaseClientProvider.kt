@@ -6,7 +6,10 @@ import io.github.jan.supabase.auth.ExternalAuthAction
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.storage.Storage
-
+/**
+ * Componente DI manuale che isola le chiamate Supabase dietro un servizio dedicato.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class SupabaseClientProvider(
     private val supabaseUrl: String,
     private val supabaseAnonKey: String,

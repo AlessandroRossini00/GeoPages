@@ -9,6 +9,9 @@ import it.unipi.a.rossini6.geopages.data.local.entity.DiaryEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+/**
+ * DAO Room per diary: espone query sospendibili e Flow osservabili.
+ */
 interface DiaryDao {
     @Query("SELECT * FROM diaries ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DiaryEntity>>

@@ -8,7 +8,9 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-
+/**
+ * Network Monitor osserva lo stato di rete usato dal flusso offline-first.
+ */
 class NetworkMonitor(
     context: Context,
 ) {

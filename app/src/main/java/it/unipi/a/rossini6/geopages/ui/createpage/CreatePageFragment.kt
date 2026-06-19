@@ -36,7 +36,10 @@ import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import java.io.File
 import kotlinx.coroutines.launch
-
+/**
+ * Fragment che gestisce la schermata di creazione pagina e le sue regole di salvataggio.
+ * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ */
 class CreatePageFragment : Fragment() {
 
     private var _binding: FragmentCreatePageBinding? = null

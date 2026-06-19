@@ -1,5 +1,7 @@
 package it.unipi.a.rossini6.geopages.ui.diarydetail
-
+/**
+ * Modello gia preparato per la UI, con valori formattati o flag pronti per il rendering.
+ */
 data class DiaryPageUiModel(
     val pageId: String,
     val dateText: String,

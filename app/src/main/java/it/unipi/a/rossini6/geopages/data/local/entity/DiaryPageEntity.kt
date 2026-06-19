@@ -21,6 +21,9 @@ import androidx.room.PrimaryKey
         Index(value = ["diaryId", "authorId", "pageDate"], unique = true),
     ],
 )
+/**
+ * Entity Room per diary page: descrive colonne, chiavi e indici locali.
+ */
 data class DiaryPageEntity(
     @PrimaryKey val id: String,
     val diaryId: String,

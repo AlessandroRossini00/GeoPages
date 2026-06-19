@@ -2,7 +2,10 @@ package it.unipi.a.rossini6.geopages.di
 
 import android.content.Context
 import android.content.Intent
-
+/**
+ * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class AppModule(
     context: Context,
 ) {

@@ -6,6 +6,7 @@
     android:layout_height="match_parent"
     tools:context=".ui.map.MapFragment">
 
+    <!-- Google Maps e' incapsulata in un child fragment per isolare il ciclo di vita della mappa. -->
     <fragment
         android:id="@+id/google_map_container"
         android:name="com.google.android.gms.maps.SupportMapFragment"
@@ -56,6 +57,7 @@
         tools:text="3 elementi da sincronizzare"
         tools:visibility="visible" />
 
+    <!-- Azione principale della mappa: crea un diario nella posizione corrente verificata. -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/map_create_diary_button"
         android:layout_width="wrap_content"

@@ -11,7 +11,10 @@ import it.unipi.a.rossini6.geopages.core.network.NetworkMonitor
 import it.unipi.a.rossini6.geopages.data.local.AppDatabase
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseClientProvider
 import io.github.jan.supabase.auth.handleDeeplinks
-
+/**
+ * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
+ * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ */
 class ServiceProvider(
     context: Context,
 ) {

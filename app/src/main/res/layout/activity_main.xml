@@ -8,6 +8,7 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
+    <!-- Host principale della Navigation Component: tutte le schermate vivono qui. -->
     <fragment
         android:id="@+id/nav_host_fragment_activity_main"
         android:name="androidx.navigation.fragment.NavHostFragment"
@@ -20,6 +21,7 @@
         app:layout_constraintTop_toTopOf="parent"
         app:navGraph="@navigation/mobile_navigation" />
 
+    <!-- Bottom bar custom visibile solo nelle destinazioni principali. -->
     <LinearLayout
         android:id="@+id/bottom_bar"
         android:layout_width="0dp"
@@ -77,23 +79,7 @@
 
     </LinearLayout>
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/main_fab"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:contentDescription="@string/fab_create_diary"
-        android:importantForAccessibility="yes"
-        android:translationY="-32dp"
-        android:visibility="gone"
-        app:backgroundTint="@color/purple_500"
-        app:fabCustomSize="68dp"
-        app:layout_constraintBottom_toBottomOf="@id/bottom_bar"
-        app:layout_constraintEnd_toEndOf="@id/bottom_bar"
-        app:layout_constraintStart_toStartOf="@id/bottom_bar"
-        app:layout_constraintTop_toTopOf="@id/bottom_bar"
-        app:srcCompat="@drawable/ic_add_location_24"
-        app:tint="@color/white" />
-
+    <!-- Overlay globale per transizioni, auth callback e salvataggi a schermo intero. -->
     <LinearLayout
         android:id="@+id/global_loading_overlay"
         android:layout_width="0dp"

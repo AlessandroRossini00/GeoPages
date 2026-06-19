@@ -1,5 +1,7 @@
 package it.unipi.a.rossini6.geopages.ui.auth
-
+/**
+ * Stato immutabile osservato dalla schermata: raccoglie dati, loading ed eventuali errori.
+ */
 data class CompleteProfileUiState(
     val isLoading: Boolean = true,
     val username: String = "",
