@@ -39,6 +39,9 @@ class NetworkMonitor(
         awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
     }.distinctUntilChanged()
 
+    fun isCurrentlyOnline(): Boolean =
+        connectivityManager.isCurrentlyOnline()
+
     private fun ConnectivityManager.isCurrentlyOnline(): Boolean {
         val network = activeNetwork ?: return false
         val capabilities = getNetworkCapabilities(network) ?: return false

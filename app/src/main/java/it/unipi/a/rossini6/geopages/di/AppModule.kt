@@ -17,6 +17,7 @@ class AppModule(
             context = applicationContext,
             database = serviceProvider.database,
             supabaseClientProvider = serviceProvider.supabaseClientProvider,
+            networkMonitor = serviceProvider.networkMonitor,
             requestSync = ::enqueueOneTimeSync,
         )
     }

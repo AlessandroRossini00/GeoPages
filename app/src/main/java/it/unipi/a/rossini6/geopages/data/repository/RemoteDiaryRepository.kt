@@ -53,16 +53,23 @@ class RemoteDiaryRepository(
     suspend fun getDiaryById(id: String): Diary? =
         diaryService.getDiaryById(id)?.toDomain()?.withLocalDiaryCover()
 
-    suspend fun upsertDiary(diary: Diary): String {
+    suspend fun upsertDiary(diary: Diary): Diary {
         val remoteCoverImageUrl = storageService.uploadDiaryCover(
             userId = diary.createdBy,
             diaryId = diary.id,
             coverImageUri = diary.coverImageUri,
         )
+        val remoteDiary = diary.copy(coverImageUri = remoteCoverImageUrl)
         diaryService.upsertDiary(
-            diary.copy(coverImageUri = remoteCoverImageUrl).toDto(),
+            remoteDiary.toDto(),
         )
-        return remoteCoverImageUrl
+        val localCoverImageUri = runCatching {
+            storageService.downloadDiaryCover(
+                diaryId = diary.id,
+                coverImageUrl = remoteCoverImageUrl,
+            )
+        }.getOrDefault(diary.coverImageUri)
+        return remoteDiary.copy(coverImageUri = localCoverImageUri)
     }
 
     suspend fun getDiaryPages(diaryId: String): List<DiaryPage> =
@@ -71,7 +78,7 @@ class RemoteDiaryRepository(
     suspend fun getPageById(id: String): DiaryPage? =
         pageService.getPageById(id)?.toDomain()?.withLocalPageImage()
 
-    suspend fun upsertPage(page: DiaryPage) {
+    suspend fun upsertPage(page: DiaryPage): DiaryPage {
         val remoteImageUrl = page.imageUri?.let { imageUri ->
             storageService.uploadPageImage(
                 userId = page.authorId,
@@ -79,9 +86,19 @@ class RemoteDiaryRepository(
                 imageUri = imageUri,
             )
         }
+        val remotePage = page.copy(imageUri = remoteImageUrl)
         pageService.upsertPage(
-            page.copy(imageUri = remoteImageUrl).toDto(),
+            remotePage.toDto(),
         )
+        val localImageUri = remoteImageUrl?.let { imageUrl ->
+            runCatching {
+                storageService.downloadPageImage(
+                    pageId = page.id,
+                    imageUrl = imageUrl,
+                )
+            }.getOrDefault(page.imageUri ?: imageUrl)
+        }
+        return remotePage.copy(imageUri = localImageUri)
     }
 
     suspend fun getPageComments(pageId: String): List<Comment> =

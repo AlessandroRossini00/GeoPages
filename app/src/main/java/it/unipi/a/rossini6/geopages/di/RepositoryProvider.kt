@@ -1,6 +1,7 @@
 package it.unipi.a.rossini6.geopages.di
 
 import android.content.Context
+import it.unipi.a.rossini6.geopages.core.network.NetworkMonitor
 import it.unipi.a.rossini6.geopages.data.local.AppDatabase
 import it.unipi.a.rossini6.geopages.data.local.cache.CurrentUserStore
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseAuthService
@@ -28,6 +29,7 @@ class RepositoryProvider(
     context: Context,
     private val database: AppDatabase,
     private val supabaseClientProvider: SupabaseClientProvider?,
+    private val networkMonitor: NetworkMonitor,
     private val requestSync: () -> Unit,
 ) {
     private val applicationContext = context.applicationContext
@@ -64,6 +66,7 @@ class RepositoryProvider(
                 authService = SupabaseAuthService(supabaseClient),
                 storageService = requireNotNull(supabaseStorageService),
                 localProfileRepository = localProfileRepository,
+                networkMonitor = networkMonitor,
             )
         }
     }

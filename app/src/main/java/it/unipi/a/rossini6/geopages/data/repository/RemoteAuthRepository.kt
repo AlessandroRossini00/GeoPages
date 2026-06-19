@@ -17,9 +17,8 @@ class RemoteAuthRepository(
     override suspend fun signIn(email: String, password: String) {
         val remoteUser = authService.signIn(email = email, password = password)
             ?: throw IllegalStateException("Credenziali non valide.")
-        remoteUser.toUserProfile().also { profile ->
-            profileRepository.saveProfile(profile)
-        }
+        profileRepository.getCurrentUser()
+            ?: profileRepository.saveProfile(remoteUser.toUserProfile())
     }
 
     override suspend fun signUp(email: String, password: String, username: String) {
@@ -37,9 +36,8 @@ class RemoteAuthRepository(
     override suspend fun signInWithGoogleIdToken(idToken: String) {
         val remoteUser = authService.signInWithGoogleIdToken(idToken = idToken)
             ?: throw IllegalStateException("Accesso Google non completato.")
-        remoteUser.toUserProfile().also { profile ->
-            profileRepository.saveProfile(profile)
-        }
+        profileRepository.getCurrentUser()
+            ?: profileRepository.saveProfile(remoteUser.toUserProfile())
     }
 
     override suspend fun signOut() {

@@ -63,8 +63,8 @@ class OfflineFirstDiaryRepository(
         localRepository.createDiary(diary)
         runCatching {
             remoteRepository.upsertDiary(diary)
-        }.onSuccess {
-            localRepository.markDiarySynced(diary.id)
+        }.onSuccess { syncedDiary ->
+            localRepository.markDiarySynced(syncedDiary)
         }.onFailure {
             requestSync()
         }
@@ -95,8 +95,8 @@ class OfflineFirstDiaryRepository(
         localRepository.addPage(page)
         runCatching {
             remoteRepository.upsertPage(page)
-        }.onSuccess {
-            localRepository.markPageSynced(page.id)
+        }.onSuccess { syncedPage ->
+            localRepository.markPageSynced(syncedPage)
         }.onFailure {
             requestSync()
         }

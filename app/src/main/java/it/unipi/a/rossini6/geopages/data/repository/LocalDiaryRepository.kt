@@ -65,6 +65,10 @@ class LocalDiaryRepository(
         diaryDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
     }
 
+    suspend fun markDiarySynced(diary: Diary) {
+        diaryDao.upsertAll(listOf(diary.toEntity(SyncStatus.SYNCED)))
+    }
+
     suspend fun getPendingDiaries(): List<Diary> =
         diaryDao.getBySyncStatus(SyncStatus.PENDING_UPLOAD.name).map { it.toDomain() }
 
@@ -89,6 +93,10 @@ class LocalDiaryRepository(
 
     suspend fun markPageSynced(id: String) {
         diaryPageDao.updateSyncStatus(id = id, syncStatus = SyncStatus.SYNCED.name)
+    }
+
+    suspend fun markPageSynced(page: DiaryPage) {
+        diaryPageDao.upsertAll(listOf(page.toEntity(SyncStatus.SYNCED)))
     }
 
     suspend fun getPendingPages(): List<DiaryPage> =

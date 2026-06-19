@@ -1,5 +1,6 @@
 package it.unipi.a.rossini6.geopages.data.repository
 
+import it.unipi.a.rossini6.geopages.core.network.NetworkMonitor
 import it.unipi.a.rossini6.geopages.data.mapper.toDomain
 import it.unipi.a.rossini6.geopages.data.mapper.toDto
 import it.unipi.a.rossini6.geopages.data.remote.supabase.SupabaseAuthService
@@ -14,10 +15,15 @@ class RemoteProfileRepository(
     private val authService: SupabaseAuthService,
     private val storageService: SupabaseStorageService,
     private val localProfileRepository: LocalProfileRepository,
+    private val networkMonitor: NetworkMonitor,
 ) : ProfileRepository {
     override suspend fun getCurrentUser(): UserProfile? {
         val remoteUser = authService.validatedCurrentUser()
         if (remoteUser == null) {
+            val localUser = localProfileRepository.getCurrentUser()
+            if (!networkMonitor.isCurrentlyOnline() && localUser != null) {
+                return localUser
+            }
             localProfileRepository.clearCurrentUser()
             return null
         }
@@ -63,19 +69,25 @@ class RemoteProfileRepository(
     override suspend fun saveProfile(userProfile: UserProfile) {
         localProfileRepository.saveProfile(userProfile)
         localProfileRepository.setCurrentUser(userProfile.id)
-        val remoteProfile = userProfile.avatarUri
-            ?.let { avatarUri ->
-                userProfile.copy(
-                    avatarUri = storageService.uploadAvatar(
-                        userId = userProfile.id,
-                        avatarUri = avatarUri,
-                    ),
-                )
+        runCatching {
+            val remoteProfile = userProfile.avatarUri
+                ?.let { avatarUri ->
+                    userProfile.copy(
+                        avatarUri = storageService.uploadAvatar(
+                            userId = userProfile.id,
+                            avatarUri = avatarUri,
+                        ),
+                    )
+                }
+                ?: userProfile
+            localProfileRepository.saveProfile(remoteProfile)
+            localProfileRepository.setCurrentUser(remoteProfile.id)
+            authService.upsertProfile(remoteProfile.toDto())
+        }.onFailure { error ->
+            if (!error.isNetworkUnavailable()) {
+                throw error
             }
-            ?: userProfile
-        localProfileRepository.saveProfile(remoteProfile)
-        localProfileRepository.setCurrentUser(remoteProfile.id)
-        authService.upsertProfile(remoteProfile.toDto())
+        }
     }
 
     private suspend fun getRemoteProfileByIdOrNull(id: String): UserProfile? =
@@ -95,4 +107,21 @@ class RemoteProfileRepository(
         } catch (_: HttpRequestTimeoutException) {
             null
         }
+
+    private fun Throwable.isNetworkUnavailable(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            val message = current.message.orEmpty()
+            if (
+                message.contains("Unable to resolve host", ignoreCase = true) ||
+                message.contains("No address associated with hostname", ignoreCase = true) ||
+                current is java.net.UnknownHostException ||
+                current is HttpRequestTimeoutException
+            ) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
+    }
 }

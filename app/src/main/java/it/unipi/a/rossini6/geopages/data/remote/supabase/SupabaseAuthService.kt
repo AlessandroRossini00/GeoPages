@@ -25,7 +25,10 @@ class SupabaseAuthService(
         val localUser = currentUser() ?: return null
         return try {
             client.auth.retrieveUserForCurrentSession(updateSession = true)
-        } catch (_: HttpRequestException) {
+        } catch (error: HttpRequestException) {
+            if (error.isNetworkUnavailable()) {
+                return localUser
+            }
             client.auth.clearSession()
             null
         } catch (_: HttpRequestTimeoutException) {
@@ -102,6 +105,22 @@ class SupabaseAuthService(
         if (client.auth.currentSessionOrNull() == null) {
             runCatching { client.auth.loadFromStorage() }
         }
+    }
+
+    private fun Throwable.isNetworkUnavailable(): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            val message = current.message.orEmpty()
+            if (
+                message.contains("Unable to resolve host", ignoreCase = true) ||
+                message.contains("No address associated with hostname", ignoreCase = true) ||
+                current is java.net.UnknownHostException
+            ) {
+                return true
+            }
+            current = current.cause
+        }
+        return false
     }
 
     private companion object {

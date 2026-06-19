@@ -30,8 +30,8 @@ class PendingSyncManager(
         var didSucceed = true
         localRepository.getPendingDiaries().forEach { diary ->
             runCatching {
-                remoteRepository.upsertDiary(diary)
-                localRepository.markDiarySynced(diary.id)
+                val syncedDiary = remoteRepository.upsertDiary(diary)
+                localRepository.markDiarySynced(syncedDiary)
             }.onFailure { error ->
                 didSucceed = false
                 Log.e(TAG, "Failed to sync diary ${diary.id}", error)
@@ -44,8 +44,8 @@ class PendingSyncManager(
         var didSucceed = true
         localRepository.getPendingPages().forEach { page ->
             runCatching {
-                remoteRepository.upsertPage(page)
-                localRepository.markPageSynced(page.id)
+                val syncedPage = remoteRepository.upsertPage(page)
+                localRepository.markPageSynced(syncedPage)
             }.onFailure { error ->
                 didSucceed = false
                 Log.e(TAG, "Failed to sync page ${page.id}", error)
