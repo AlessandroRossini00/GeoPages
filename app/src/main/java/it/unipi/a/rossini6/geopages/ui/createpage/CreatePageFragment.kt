@@ -36,9 +36,15 @@ import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import java.io.File
 import kotlinx.coroutines.launch
+
 /**
- * Fragment che gestisce la schermata di creazione pagina e le sue regole di salvataggio.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata di creazione di una pagina per un diario.
+ *
+ * Il Fragment gestisce input, permessi Android, foto CameraX, registrazione audio e
+ * rendering dello stato. Le regole di dominio e il salvataggio restano nel ViewModel/use case.
+ *
+ * @sideEffects richiede permessi, crea file media temporanei, controlla audio/foto e naviga dopo salvataggio
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView` e `onDestroyView`
  */
 class CreatePageFragment : Fragment() {
 
@@ -100,6 +106,16 @@ class CreatePageFragment : Fragment() {
         }
     }
 
+    /**
+     * Crea il binding della schermata.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout creazione pagina
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -109,12 +125,29 @@ class CreatePageFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Collega input, permessi, media e osservazione dello stato.
+     *
+     * La richiesta posizione parte solo dopo il caricamento del diario, perché senza
+     * coordinate del diario non è possibile calcolare le regole di scrittura.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, osserva LiveData/Flow, può richiedere permessi
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         requireActivity().onBackPressedDispatcher.addCallback(
             viewLifecycleOwner,
             object : OnBackPressedCallback(true) {
+                /**
+                 * Intercetta il back per mantenere coerente il loading globale usato dalla schermata.
+                 *
+                 * @sideEffects nasconde tastiera e modifica il back stack tramite `GlobalLoadingHost`
+                 * @threadSafety chiamato dal framework sul main thread
+                 */
                 override fun handleOnBackPressed() {
                     navigateBackWithGlobalLoading()
                 }
@@ -168,6 +201,11 @@ class CreatePageFragment : Fragment() {
         observeEvents()
     }
 
+    /**
+     * Osserva eventi one-shot emessi dal ViewModel.
+     *
+     * `repeatOnLifecycle` evita di consumare eventi mentre la view non è in stato STARTED.
+     */
     private fun observeEvents() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -205,6 +243,15 @@ class CreatePageFragment : Fragment() {
             }
     }
 
+    /**
+     * Rilascia risorse legate alla view e alla registrazione audio.
+     *
+     * Se la view viene distrutta mentre l'audio è in registrazione, il file viene scartato:
+     * un audio incompleto non deve essere allegato alla pagina.
+     *
+     * @sideEffects ferma audio/player, scarta registrazioni pendenti e invalida il binding
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         binding.root.removeCallbacks(hideMinimumLoaderRunnable)
         audioPlayer.release()
@@ -217,6 +264,11 @@ class CreatePageFragment : Fragment() {
         super.onDestroyView()
     }
 
+    /**
+     * Renderizza lo stato corrente e abilita/disabilita i comandi in base alle regole.
+     *
+     * Il loader minimo evita flicker quando diario e posizione arrivano molto velocemente.
+     */
     private fun renderState(state: CreatePageUiState) {
         val isWaitingForRules = state.diaryId != null &&
             state.errorMessage == null &&
@@ -302,6 +354,9 @@ class CreatePageFragment : Fragment() {
     private fun canSaveForRules(state: CreatePageUiState): Boolean =
         state.canWritePageHere == true && state.hasUserWrittenToday == false
 
+    /**
+     * Aggiorna il chip di disponibilità usando la stessa semantica delle regole di dominio.
+     */
     private fun updateAvailabilityStyle(state: CreatePageUiState) {
         val isBlocked = state.canWritePageHere == false || state.hasUserWrittenToday == true
         binding.createPageAvailability.setBackgroundResource(
@@ -321,6 +376,9 @@ class CreatePageFragment : Fragment() {
         binding.createPageActionBar.visibility = visibility
     }
 
+    /**
+     * Richiede la posizione solo quando il permesso è già disponibile, altrimenti avvia il launcher.
+     */
     private fun requestBestAvailableLocation() {
         val hasFineLocation = ContextCompat.checkSelfPermission(
             requireContext(),
@@ -343,6 +401,9 @@ class CreatePageFragment : Fragment() {
         }
     }
 
+    /**
+     * Avvia il flusso fotocamera per l'immagine opzionale della pagina.
+     */
     private fun startPageImageCapture() {
         when {
             ContextCompat.checkSelfPermission(
@@ -357,7 +418,7 @@ class CreatePageFragment : Fragment() {
     private fun launchCameraForPageImage() {
         /*
          * Per le immagini delle pagine usiamo lo stesso Fragment CameraX, ma con
-         * un tipo diverso. Cosi tutta la logica camera rimane in un solo file.
+         * un tipo diverso. Così tutta la logica camera rimane in un solo file.
          */
         findNavController().navigate(
             R.id.navigation_camera_capture,
@@ -370,6 +431,9 @@ class CreatePageFragment : Fragment() {
         )
     }
 
+    /**
+     * Alterna registrazione audio e richiesta permesso microfono.
+     */
     private fun toggleAudioRecording() {
         if (isRecordingAudio) {
             stopAudioRecording()
@@ -386,6 +450,12 @@ class CreatePageFragment : Fragment() {
         }
     }
 
+    /**
+     * Avvia una nuova registrazione audio per la pagina.
+     *
+     * Il player viene rilasciato prima di registrare per evitare conflitti tra riproduzione
+     * e microfono sullo stesso flusso audio.
+     */
     private fun startAudioRecording() {
         audioPlayer.release()
 
@@ -404,6 +474,9 @@ class CreatePageFragment : Fragment() {
         }
     }
 
+    /**
+     * Ferma la registrazione e conserva solo audio non vuoti.
+     */
     private fun stopAudioRecording() {
         val pageAudio = pendingPageAudio
         val wasRecorded = audioRecorder.stop()
@@ -422,6 +495,9 @@ class CreatePageFragment : Fragment() {
         renderState(viewModel.uiState.value ?: return)
     }
 
+    /**
+     * Riproduce l'audio registrato per consentire revisione prima del salvataggio.
+     */
     private fun playRecordedAudio() {
         val audioUri = viewModel.uiState.value?.audioUri
         if (audioUri.isNullOrBlank()) return
@@ -432,6 +508,9 @@ class CreatePageFragment : Fragment() {
         }
     }
 
+    /**
+     * Nasconde la tastiera e rimuove focus dall'editor.
+     */
     private fun hideKeyboard() {
         binding.createPageText.clearFocus()
         setKeyboardDismissOverlaysVisible(false)
@@ -440,6 +519,9 @@ class CreatePageFragment : Fragment() {
         inputMethodManager.hideSoftInputFromWindow(binding.createPageText.windowToken, 0)
     }
 
+    /**
+     * Porta il focus sull'editor testo e mostra la tastiera.
+     */
     private fun focusTextEditor() {
         if (!binding.createPageText.isEnabled) return
 
@@ -449,6 +531,9 @@ class CreatePageFragment : Fragment() {
         inputMethodManager.showSoftInput(binding.createPageText, InputMethodManager.SHOW_IMPLICIT)
     }
 
+    /**
+     * Torna indietro mantenendo il feedback globale usato dalle transizioni principali.
+     */
     private fun navigateBackWithGlobalLoading() {
         hideKeyboard()
         val loadingHost = activity as? GlobalLoadingHost
@@ -460,6 +545,12 @@ class CreatePageFragment : Fragment() {
         loadingHost.popBackStackWithGlobalLoading(getString(R.string.global_loading))
     }
 
+    /**
+     * Mantiene il loader visibile per un intervallo minimo.
+     *
+     * Evita transizioni troppo rapide tra loading e contenuto quando posizione/regole
+     * arrivano quasi immediatamente.
+     */
     private fun shouldShowMinimumLoader(isBusy: Boolean): Boolean {
         if (isBusy) {
             binding.root.removeCallbacks(hideMinimumLoaderRunnable)
@@ -495,11 +586,17 @@ class CreatePageFragment : Fragment() {
         renderState(state)
     }
 
+    /**
+     * Mantiene compatibilità con il layout senza mostrare overlay aggiuntivi.
+     */
     private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
         binding.createPageKeyboardTopDismissOverlay.visibility = View.GONE
         binding.createPageKeyboardBottomDismissOverlay.visibility = View.GONE
     }
 
+    /**
+     * Nasconde la tastiera quando l'utente tocca fuori dall'editor.
+     */
     private fun handleKeyboardDismissTouch(event: MotionEvent): Boolean {
         if (event.action != MotionEvent.ACTION_DOWN) return false
         if (!binding.createPageText.hasFocus()) return false
@@ -509,6 +606,9 @@ class CreatePageFragment : Fragment() {
         return true
     }
 
+    /**
+     * Verifica se il tocco è avvenuto dentro la view indicata.
+     */
     private fun isTouchInsideView(view: View, event: MotionEvent): Boolean {
         val bounds = Rect()
         view.getGlobalVisibleRect(bounds)
@@ -525,6 +625,15 @@ class CreatePageFragment : Fragment() {
         private val appModule: AppModule,
         private val diaryId: String?,
     ) : ViewModelProvider.Factory {
+        /**
+         * Crea il ViewModel usando la DI manuale dell'app.
+         *
+         * @param modelClass classe richiesta da `ViewModelProvider`
+         * @return istanza di `CreatePageViewModel`
+         * @throws ClassCastException se la factory viene usata per un ViewModel diverso
+         * @sideEffects nessuno oltre all'allocazione del ViewModel
+         * @threadSafety demandata a `ViewModelProvider`
+         */
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return CreatePageViewModel(
@@ -540,7 +649,14 @@ class CreatePageFragment : Fragment() {
     }
 
     companion object {
+        /**
+         * Argomento Navigation con il diario su cui creare la pagina.
+         */
         const val ARG_DIARY_ID = "diaryId"
+
+        /**
+         * Durata minima del loader iniziale per evitare flicker visivo.
+         */
         private const val MIN_LOADER_VISIBLE_MILLIS = 300L
     }
 }

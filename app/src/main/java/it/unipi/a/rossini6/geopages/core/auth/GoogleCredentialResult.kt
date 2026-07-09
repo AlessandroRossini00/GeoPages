@@ -1,6 +1,9 @@
 package it.unipi.a.rossini6.geopages.core.auth
+
 /**
- * Google Credential Result incapsula il supporto a Google Sign-In nativo e ai risultati delle credenziali.
+ * Risultato minimo del flusso Google nativo.
+ *
+ * @property idToken Token firmato da Google da consegnare al livello remoto per aprire la sessione.
  */
 data class GoogleCredentialResult(
     val idToken: String,

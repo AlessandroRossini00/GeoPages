@@ -31,11 +31,28 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 /**
- * ViewModel che gestisce il dettaglio diario e la timeline delle pagine.
- * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ * ViewModel del dettaglio diario e della timeline pagine.
+ *
+ * Combina diario, pagine, commenti, preferiti, profili autore, posizione utente e stato
+ * sync in un unico `DiaryDetailUiState`. Il Fragment resta quindi un renderer XML con
+ * RecyclerView, senza query o regole applicative.
+ *
+ * @param diaryId identificativo del diario ricevuto dalla Navigation
+ * @param getCurrentUser use case per risolvere preferiti dell'utente corrente
+ * @param getUserProfileById use case per mostrare nomi leggibili degli autori
+ * @param getDiaryById use case per caricare il diario
+ * @param getDiaryPages use case per osservare la timeline
+ * @param refreshDiaryPages use case per aggiornare pagine remote
+ * @param getPageComments use case per osservare conteggi commenti
+ * @param refreshPageComments use case per aggiornare commenti remoti
+ * @param getFavoritePages use case per osservare pagine preferite
+ * @param refreshFavoritePages use case per aggiornare preferiti remoti
+ * @param observeSyncStatus use case per mostrare stato offline-first
+ * @sideEffects aggiorna Flow interni e può avviare refresh remoti best-effort
+ * @threadSafety le mutazioni avvengono nel `viewModelScope`; osservare da lifecycle owner UI
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class DiaryDetailViewModel(
     private val diaryId: String?,
     private val getCurrentUser: GetCurrentUserUseCase,
@@ -106,6 +123,12 @@ class DiaryDetailViewModel(
         loadLocalData()
     }
 
+    /**
+     * Carica il diario locale e avvia il refresh remoto in background.
+     *
+     * Il dettaglio deve restare leggibile offline: prima usa Room/cache locale, poi tenta
+     * l'allineamento remoto senza bloccare la UI.
+     */
     private fun loadLocalData() {
         viewModelScope.launch {
             if (diaryId.isNullOrBlank()) {
@@ -129,6 +152,12 @@ class DiaryDetailViewModel(
         }
     }
 
+    /**
+     * Aggiorna pagine, commenti e preferiti dalla sorgente remota.
+     *
+     * Il refresh è best-effort: errori di rete o sessione non sostituiscono il contenuto
+     * locale già disponibile, perché l'app deve rimanere usabile offline.
+     */
     private fun refreshRemoteData(diaryId: String, userId: String?) {
         viewModelScope.launch {
             errorMessage.value = null
@@ -152,7 +181,7 @@ class DiaryDetailViewModel(
                 errorMessage.value = null
             }.onFailure {
                 /*
-                 * Il refresh remoto e' best-effort: se l'utente e' offline,
+                 * Il refresh remoto è best-effort: se l'utente è offline,
                  * il diario locale deve restare leggibile senza mostrare un
                  * errore bloccante dentro la lista delle pagine.
                  */
@@ -162,10 +191,24 @@ class DiaryDetailViewModel(
         }
     }
 
+    /**
+     * Aggiorna la posizione utente usata per mostrare la distanza dal diario.
+     *
+     * @param location ultima posizione nota dell'utente
+     * @sideEffects aggiorna lo stato derivato della schermata
+     * @threadSafety usare dal main thread UI
+     */
     fun setUserLocation(location: UserLocation) {
         userLocation.value = location
     }
 
+    /**
+     * Combina timeline, commenti, preferiti, posizione e sync in stato UI.
+     *
+     * Ogni pagina può cambiare per più motivi indipendenti: nuovo commento, toggle preferito,
+     * refresh remoto o aggiornamento profilo autore. Centralizzare la combinazione evita
+     * logica duplicata nell'adapter.
+     */
     private fun combinePageDetails(
         diary: Diary,
         pages: List<DiaryPage>,
@@ -211,6 +254,9 @@ class DiaryDetailViewModel(
         }
     }
 
+    /**
+     * Converte una pagina di dominio nella riga RecyclerView.
+     */
     private fun DiaryPage.toUiModel(
         commentCount: Int,
         isFavorite: Boolean,
@@ -231,6 +277,12 @@ class DiaryDetailViewModel(
             isFavorite = isFavorite,
         )
 
+    /**
+     * Aggiorna la cache in memoria dei nomi autore mostrati nella timeline.
+     *
+     * Risolviamo i profili una volta per lista corrente per evitare query ripetute durante
+     * il binding delle righe RecyclerView.
+     */
     private suspend fun refreshUserDisplayNames(diary: Diary, pages: List<DiaryPage>) {
         val userIds = (pages.map { page -> page.authorId } + diary.createdBy)
             .filter { id -> id.isNotBlank() }
@@ -244,6 +296,11 @@ class DiaryDetailViewModel(
     private fun UserProfile.displayName(): String =
         username.ifBlank { fullName.orEmpty() }.ifBlank { id }
 
+    /**
+     * Calcola il testo distanza tra utente e diario.
+     *
+     * Se la posizione non è disponibile non mostriamo testo, evitando un valore fuorviante.
+     */
     private fun formatPosition(diary: Diary, location: UserLocation?): String {
         if (location == null) return ""
 

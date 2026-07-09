@@ -22,9 +22,22 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
+
 /**
- * ViewModel che gestisce la schermata di creazione pagina e le sue regole di salvataggio.
- * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ * ViewModel della schermata di creazione pagina.
+ *
+ * Coordina caricamento del diario, rilevamento posizione, calcolo delle regole di
+ * scrittura e salvataggio. Il Fragment gestisce solo input, permessi e media Android.
+ *
+ * @param diaryId identificativo del diario ricevuto dalla Navigation
+ * @param locationService servizio di posizione usato per verificare la vicinanza al diario
+ * @param getOrCreateLocalUser use case per ottenere l'autore locale della pagina
+ * @param getDiaryById use case per caricare il diario di destinazione
+ * @param canWritePageHere use case che applica la regola geografica
+ * @param hasUserWrittenToday use case che applica la regola una pagina al giorno
+ * @param addDiaryPage use case che valida e salva la pagina
+ * @sideEffects aggiorna `uiState`, emette `UiEvent` e può salvare una pagina tramite use case
+ * @threadSafety le mutazioni di stato avvengono nel `viewModelScope`; usare dal main thread UI
  */
 class CreatePageViewModel(
     private val diaryId: String?,
@@ -49,6 +62,15 @@ class CreatePageViewModel(
         loadDiary()
     }
 
+    /**
+     * Recupera la migliore posizione disponibile e aggiorna le regole di scrittura.
+     *
+     * Usa prima l'ultima posizione nota per rendere la schermata reattiva, poi tenta un
+     * aggiornamento corrente in background per migliorare accuratezza e distanza mostrata.
+     *
+     * @sideEffects legge la posizione, aggiorna `uiState` e può ricalcolare le regole
+     * @threadSafety avvia lavoro nel `viewModelScope`
+     */
     fun loadBestAvailableLocation() {
         viewModelScope.launch {
             val loadedDiary = diary
@@ -59,7 +81,7 @@ class CreatePageViewModel(
 
             when (val lastKnownResult = locationService.getLastKnownLocation()) {
                 is LocationResult.Success -> {
-                    // Mostriamo subito la UI usando l ultima posizione nota,
+                    // Mostriamo subito la UI usando l'ultima posizione nota,
                     // poi aggiorniamo in background per ridurre la sensazione di attesa.
                     val lastKnownLocation = lastKnownResult.location
                     userLocation = lastKnownLocation
@@ -103,6 +125,12 @@ class CreatePageViewModel(
         }
     }
 
+    /**
+     * Aggiorna la posizione corrente senza bloccare la prima renderizzazione della schermata.
+     *
+     * Gli errori sono ignorati perché la UI ha già una posizione fallback o un errore
+     * esplicito dal primo tentativo.
+     */
     private fun refreshCurrentLocationInBackground(loadedDiary: Diary) {
         viewModelScope.launch {
             when (val result = locationService.getCurrentLocation()) {
@@ -118,22 +146,58 @@ class CreatePageViewModel(
         }
     }
 
+    /**
+     * Gestisce il rifiuto del permesso posizione.
+     *
+     * @sideEffects aggiorna `uiState` con uno stato bloccante per la scrittura
+     * @threadSafety usare dal main thread UI
+     */
     fun onLocationPermissionDenied() {
         showLocationError("Permesso posizione necessario per scrivere una pagina.")
     }
 
+    /**
+     * Aggiorna il testo della pagina inserito dall'utente.
+     *
+     * @param text testo corrente del campo editor
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onTextChanged(text: String) {
         _uiState.value = currentState().copy(text = text, errorMessage = null)
     }
 
+    /**
+     * Aggiorna l'immagine opzionale associata alla pagina.
+     *
+     * @param imageUri URI prodotto dalla schermata CameraX interna
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onImageCaptured(imageUri: String) {
         _uiState.value = currentState().copy(imageUri = imageUri, errorMessage = null)
     }
 
+    /**
+     * Aggiorna l'audio opzionale registrato per la pagina.
+     *
+     * @param audioUri URI prodotto da `AudioRecorder`
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onAudioRecorded(audioUri: String) {
         _uiState.value = currentState().copy(audioUri = audioUri, errorMessage = null)
     }
 
+    /**
+     * Valida lo stato corrente e salva la pagina.
+     *
+     * Le validazioni immediate danno feedback rapido alla UI; il use case `AddDiaryPage`
+     * resta comunque l'autorità finale sulle regole di dominio.
+     *
+     * @sideEffects può creare utente locale, salvare pagina ed emettere `SaveCompleted`
+     * @threadSafety evita invii multipli tramite `isSaving`; concorrenza storage gestita dai use case/repository
+     */
     fun savePage() {
         val state = currentState()
         val currentDiary = diary ?: run {
@@ -176,8 +240,8 @@ class CreatePageViewModel(
                 }
 
                 val user = getOrCreateLocalUser()
-                // La data pagina e separata da createdAt: serve per applicare
-                // il vincolo "una pagina al giorno" indipendentemente dall ora.
+                // La data pagina è separata da createdAt: serve per applicare
+                // il vincolo "una pagina al giorno" indipendentemente dall'ora.
                 val page = DiaryPage(
                     id = IdGenerator.generateId(),
                     diaryId = currentDiary.id,
@@ -213,6 +277,11 @@ class CreatePageViewModel(
         }
     }
 
+    /**
+     * Carica il diario di destinazione e inizializza i dati visualizzati nella schermata.
+     *
+     * Senza diario non è possibile calcolare distanza, regole di scrittura o salvataggio.
+     */
     private fun loadDiary() {
         viewModelScope.launch {
             _uiState.value = currentState().copy(isLoading = true, errorMessage = null)
@@ -250,6 +319,12 @@ class CreatePageViewModel(
         }
     }
 
+    /**
+     * Ricalcola le regole di scrittura usando diario, utente e posizione correnti.
+     *
+     * Aggiorna in un solo punto distanza, disponibilità e stato di loading per evitare
+     * schermate incoerenti tra posizione e messaggi di disponibilità.
+     */
     private suspend fun refreshRules(loadedDiary: Diary, errorMessage: String? = null) {
         val location = userLocation
         if (location == null) {
@@ -287,6 +362,9 @@ class CreatePageViewModel(
     private fun currentState(): CreatePageUiState =
         _uiState.value ?: CreatePageUiState(diaryId = diaryId)
 
+    /**
+     * Porta la schermata in uno stato non salvabile a causa della posizione.
+     */
     private fun showLocationError(message: String) {
         _uiState.value = currentState().copy(
             isLoading = false,
@@ -296,6 +374,9 @@ class CreatePageViewModel(
         )
     }
 
+    /**
+     * Formatta la distanza dal diario in metri o chilometri per la UI.
+     */
     private fun formatDistance(distanceMeters: Double): String =
         if (distanceMeters < 1000) {
             "${distanceMeters.toInt()} m da te"

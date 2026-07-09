@@ -19,9 +19,15 @@ import it.unipi.a.rossini6.geopages.R
 import it.unipi.a.rossini6.geopages.databinding.FragmentRegisterBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
+
 /**
- * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata di registrazione email/password.
+ *
+ * Il Fragment raccoglie input e renderizza stato; il ViewModel gestisce validazioni di
+ * form, chiamate ai use case e destinazione successiva.
+ *
+ * @sideEffects mostra toast/loading globale e naviga dopo registrazione riuscita
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView` e `onDestroyView`
  */
 class RegisterFragment : Fragment() {
     private var _binding: FragmentRegisterBinding? = null
@@ -35,6 +41,16 @@ class RegisterFragment : Fragment() {
     private val appModule: AppModule
         get() = (requireActivity().application as GeoPagesApplication).appModule
 
+    /**
+     * Crea il binding della schermata.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout registrazione
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -44,6 +60,17 @@ class RegisterFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Collega input, azioni e osservazione dello stato registrazione.
+     *
+     * I flag di navigazione vengono consumati dopo l'uso per non ripetere la navigazione
+     * quando il Fragment viene ricreato.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, osserva LiveData e può navigare
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -81,6 +108,12 @@ class RegisterFragment : Fragment() {
         }
     }
 
+    /**
+     * Rilascia il binding della view.
+     *
+     * @sideEffects invalida il riferimento al binding per evitare leak della view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()

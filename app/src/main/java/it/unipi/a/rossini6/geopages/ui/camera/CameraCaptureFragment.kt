@@ -23,29 +23,47 @@ import it.unipi.a.rossini6.geopages.databinding.FragmentCameraCaptureBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
 /**
- * Fragment che gestisce la fotocamera interna e restituisce immagini confermate dall utente.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata CameraX riusabile per acquisire immagini interne all'app.
+ *
+ * Il Fragment non apre galleria né app fotocamera esterne: crea un file privato tramite
+ * `ImageManager`, lascia CameraX scriverci il JPEG e restituisce URI/path al chiamante
+ * tramite `SavedStateHandle`. Questa scelta mantiene coerente il requisito "foto scattata
+ * sul momento" per avatar, cover diario e immagini pagina.
+ *
+ * @sideEffects usa la fotocamera, crea/comprime/elimina file locali e scrive il risultato nel back stack
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView` e `onDestroyView`
  */
 class CameraCaptureFragment : Fragment() {
     private var _binding: FragmentCameraCaptureBinding? = null
     private val binding get() = _binding!!
 
     /*
-     * ImageCapture e' lo use case CameraX dedicato allo scatto fotografico.
-     * Lo conserviamo come proprieta' per poterlo configurare una volta quando
-     * la camera parte e riusarlo quando l'utente preme il pulsante di scatto.
+     * ImageCapture è lo use case CameraX dedicato allo scatto fotografico. Lo conserviamo
+     * come stato del Fragment perché viene creato insieme alla preview e riusato quando
+     * l'utente preme il pulsante di scatto.
      */
     private var imageCapture: ImageCapture? = null
     private var lensFacing = CameraSelector.LENS_FACING_BACK
 
     /*
-     * Questo riferimento serve solo a ripulire il file se lo scatto fallisce.
-     * Il file viene creato prima dello scatto, poi CameraX ci scrive dentro il JPEG.
+     * Il file viene creato prima dello scatto perché CameraX richiede una destinazione.
+     * Teniamo questi riferimenti per cancellare file vuoti, scatti falliti o foto scartate.
      */
     private var pendingImage: ImageManager.LocalImage? = null
     private var capturedImage: ImageManager.LocalImage? = null
 
+    /**
+     * Crea il binding della schermata CameraX.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout fotocamera
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -55,6 +73,17 @@ class CameraCaptureFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Collega i controlli della fotocamera e avvia CameraX se il permesso è disponibile.
+     *
+     * Il permesso non viene richiesto qui: i Fragment chiamanti devono farlo prima di
+     * navigare alla camera, così questa schermata resta focalizzata sulla cattura.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, può avviare CameraX o chiudere la schermata
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -82,6 +111,14 @@ class CameraCaptureFragment : Fragment() {
         }
     }
 
+    /**
+     * Rilascia binding e file temporanei non confermati.
+     *
+     * Se l'utente esce senza confermare, lo scatto non deve restare nello storage locale.
+     *
+     * @sideEffects elimina eventuali file pendenti o scartati e invalida il binding
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         pendingImage?.let { image -> ImageManager.deleteImageIfEmpty(image.file) }
         capturedImage?.file?.delete()
@@ -94,22 +131,22 @@ class CameraCaptureFragment : Fragment() {
     private fun startCamera() {
         /*
          * ProcessCameraProvider collega CameraX al lifecycle del Fragment.
-         * Questo e' il motivo per cui CameraX e' piu semplice di camera2:
+         * Questo è il motivo per cui CameraX è più semplice di camera2:
          * apertura e rilascio della camera seguono automaticamente il lifecycle.
          */
         val cameraProviderFuture = ProcessCameraProvider.getInstance(requireContext())
         cameraProviderFuture.addListener(
             {
                 /*
-                 * getInstance() e' asincrono: se l'utente chiude la schermata
-                 * prima che CameraX sia pronto, la view non esiste piu. In quel
+                 * getInstance() è asincrono: se l'utente chiude la schermata
+                 * prima che CameraX sia pronto, la view non esiste più. In quel
                  * caso usciamo senza toccare il binding per evitare crash.
                  */
                 val currentBinding = _binding ?: return@addListener
                 val cameraProvider = cameraProviderFuture.get()
 
                 /*
-                 * Preview e' lo use case CameraX che mostra l'inquadratura.
+                 * Preview è lo use case CameraX che mostra l'inquadratura.
                  * Il surfaceProvider collega la preview alla PreviewView XML.
                  */
                 val preview = Preview.Builder()
@@ -119,7 +156,7 @@ class CameraCaptureFragment : Fragment() {
                     }
 
                 /*
-                 * ImageCapture e' lo use case che produce il file JPEG.
+                 * ImageCapture è lo use case che produce il file JPEG.
                  * MINIMIZE_LATENCY privilegia uno scatto rapido, utile per
                  * evitare la sensazione di ritardo dopo la pressione del bottone.
                  */
@@ -176,13 +213,23 @@ class CameraCaptureFragment : Fragment() {
         /*
          * CameraX scrive direttamente nel File passato a OutputFileOptions.
          * Noi usiamo ImageManager per creare file in cartelle private dell'app,
-         * quindi non c'e nessun accesso alla galleria e l'utente puo solo scattare.
+         * quindi non c'è nessun accesso alla galleria e l'utente può solo scattare.
          */
         val outputOptions = ImageCapture.OutputFileOptions.Builder(localImage.file).build()
         imageCapture.takePicture(
             outputOptions,
             ContextCompat.getMainExecutor(requireContext()),
             object : ImageCapture.OnImageSavedCallback {
+                /**
+                 * Gestisce il completamento dello scatto CameraX.
+                 *
+                 * La compressione avviene su dispatcher IO perché lavora sul file appena
+                 * scritto e non deve bloccare il main thread.
+                 *
+                 * @param outputFileResults risultato CameraX non usato perché il file è già noto
+                 * @sideEffects comprime il file e mostra la preview di conferma
+                 * @threadSafety callback eseguita sul main executor configurato
+                 */
                 override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                     viewLifecycleOwner.lifecycleScope.launch {
                         runCatching {
@@ -194,6 +241,13 @@ class CameraCaptureFragment : Fragment() {
                     }
                 }
 
+                /**
+                 * Gestisce un errore durante lo scatto.
+                 *
+                 * @param exception errore prodotto da CameraX durante scrittura o acquisizione
+                 * @sideEffects elimina il file incompleto, riabilita la UI e mostra un messaggio
+                 * @threadSafety callback eseguita sul main executor configurato
+                 */
                 override fun onError(exception: ImageCaptureException) {
                     ImageManager.deleteImageIfEmpty(localImage.file)
                     pendingImage = null
@@ -267,7 +321,7 @@ class CameraCaptureFragment : Fragment() {
     private fun setSaving(isSaving: Boolean) {
         /*
          * Durante lo scatto disabilitiamo i pulsanti per impedire doppi tap.
-         * Il ProgressBar comunica all'utente che la foto e' in salvataggio.
+         * Il ProgressBar comunica all'utente che la foto è in salvataggio.
          */
         _binding?.cameraSavingOverlay?.visibility = if (isSaving) View.VISIBLE else View.GONE
         _binding?.cameraCaptureButton?.isEnabled = !isSaving
@@ -288,11 +342,35 @@ class CameraCaptureFragment : Fragment() {
     }
 
     companion object {
+        /**
+         * Argomento Navigation che indica quale destinazione logica deve ricevere l'immagine.
+         *
+         * Il valore decide la cartella privata usata da `ImageManager`.
+         */
         const val ARG_IMAGE_TYPE = "imageType"
+
+        /** Tipo immagine usato per avatar profilo. */
         const val IMAGE_TYPE_AVATAR = "avatar"
+
+        /** Tipo immagine usato per cover obbligatoria del diario. */
         const val IMAGE_TYPE_DIARY_COVER = "diaryCover"
+
+        /** Tipo immagine usato per foto opzionali delle pagine. */
         const val IMAGE_TYPE_PAGE = "page"
+
+        /**
+         * Chiave `SavedStateHandle` con l'URI dell'immagine confermata.
+         *
+         * I Fragment chiamanti la usano per aggiornare UI e modelli dominio senza conoscere
+         * la posizione fisica del file.
+         */
         const val RESULT_IMAGE_URI = "cameraImageUri"
+
+        /**
+         * Chiave `SavedStateHandle` con il path locale del file confermato.
+         *
+         * Serve ai flussi che devono gestire o pulire il file locale oltre a mostrarne l'URI.
+         */
         const val RESULT_IMAGE_FILE_PATH = "cameraImageFilePath"
     }
 }

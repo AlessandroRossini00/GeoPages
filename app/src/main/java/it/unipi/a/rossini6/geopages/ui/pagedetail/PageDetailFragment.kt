@@ -27,9 +27,17 @@ import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import it.unipi.a.rossini6.geopages.ui.common.UiEvent
 import kotlinx.coroutines.launch
+
 /**
- * Fragment che gestisce dettaglio pagina, commenti e preferiti.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata dettaglio pagina con media, commenti e preferito.
+ *
+ * Mantiene il layout principale in XML e usa Compose solo per la sezione commenti. Il
+ * Fragment gestisce lifecycle Android, tastiera, audio e navigazione; il ViewModel compone
+ * contenuti e regole applicative.
+ *
+ * @sideEffects aggiorna XML/Compose, riproduce audio, gestisce tastiera e navigazione
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView`
+ * e `onDestroyView`
  */
 class PageDetailFragment : Fragment() {
 
@@ -54,6 +62,16 @@ class PageDetailFragment : Fragment() {
     private var lastShownError: String? = null
     private val audioPlayer by lazy { appModule.audioPlayer }
 
+    /**
+     * Crea il binding XML della schermata dettaglio pagina.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout dettaglio pagina
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -63,12 +81,29 @@ class PageDetailFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Configura binding, sezione Compose, tastiera, audio e osservatori.
+     *
+     * La gestione tastiera resta nel Fragment perché dipende da view XML, focus e dimensioni
+     * runtime; lo stato dei commenti resta invece nel ViewModel.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, osserva LiveData/Flow e inizializza Compose
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         requireActivity().onBackPressedDispatcher.addCallback(
             viewLifecycleOwner,
             object : OnBackPressedCallback(true) {
+                /**
+                 * Gestisce il back usando lo stesso loading globale della navigazione standard.
+                 *
+                 * @sideEffects nasconde tastiera e naviga indietro
+                 * @threadSafety chiamato dal dispatcher sul main thread
+                 */
                 override fun handleOnBackPressed() {
                     navigateBackWithGlobalLoading()
                 }
@@ -116,18 +151,46 @@ class PageDetailFragment : Fragment() {
         observeEvents()
     }
 
+    /**
+     * Rilascia risorse legate alla view.
+     *
+     * L'audio va fermato quando la schermata viene distrutta per evitare riproduzioni fuori
+     * contesto dopo navigazione o rotazione.
+     *
+     * @sideEffects rilascia il player audio e invalida il binding
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         audioPlayer.release()
         _binding = null
         super.onDestroyView()
     }
 
+    /**
+     * Aggiorna dati remoti quando la pagina torna visibile.
+     *
+     * Questo mantiene commenti e preferiti coerenti dopo modifiche fatte da altre schermate
+     * o arrivate da sync, senza bloccare la lettura del contenuto locale.
+     *
+     * @sideEffects enqueue di sync one-shot e refresh best-effort del ViewModel
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onResume() {
         super.onResume()
         appModule.enqueueOneTimeSync()
         viewModel.refreshRemoteData()
     }
 
+    /**
+     * Renderizza lo stato completo della schermata.
+     *
+     * La funzione tiene insieme XML e stato Compose dei commenti, ma non applica regole di
+     * dominio: testi, preferito e commenti arrivano già risolti dal ViewModel.
+     *
+     * @param state stato UI prodotto dal ViewModel
+     * @sideEffects aggiorna visibilità, testi, media, input commento e stato Compose
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun renderState(state: PageDetailUiState) {
         commentsState.value = state.comments
 
@@ -204,6 +267,15 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Consuma eventi one-shot emessi dal ViewModel.
+     *
+     * Toast e navigazione non sono parte dello stato persistente, quindi vengono raccolti solo
+     * quando la view è almeno `STARTED`.
+     *
+     * @sideEffects mostra messaggi o naviga indietro
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun observeEvents() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -218,15 +290,25 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Aggiorna lo spazio finale dello scroll in base all'altezza reale dell'input commento.
+     *
+     * L'input è fisso in basso: senza uno spazio dinamico l'ultimo contenuto potrebbe restare
+     * coperto da campo testo, pulsante o tastiera.
+     *
+     * @sideEffects modifica l'altezza della spacer view finale
+     * @threadSafety chiamare sul main thread Android dopo layout o cambi input
+     */
     private fun updateScrollEndSpace() {
         if (_binding == null) return
 
         val inputContainerHeight = binding.pageCommentInputContainer.height
         if (inputContainerHeight == 0) return
 
-        val bottomMargin = (binding.pageCommentInputContainer.layoutParams as? ViewGroup.MarginLayoutParams)
-            ?.bottomMargin
-            ?: 0
+        val bottomMargin =
+            (binding.pageCommentInputContainer.layoutParams as? ViewGroup.MarginLayoutParams)
+                ?.bottomMargin
+                ?: 0
         val desiredHeight = inputContainerHeight + bottomMargin + scrollEndExtraSpacePx()
         val layoutParams = binding.pageDetailScrollEndSpace.layoutParams
         if (layoutParams.height != desiredHeight) {
@@ -235,9 +317,26 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Spazio aggiuntivo minimo sotto il contenuto scrollabile.
+     *
+     * @return pixel calcolati dalla density corrente
+     * @sideEffects nessuno
+     * @threadSafety stateless
+     */
     private fun scrollEndExtraSpacePx(): Int =
         (8 * resources.displayMetrics.density).toInt()
 
+    /**
+     * Avvia la riproduzione dell'audio associato alla pagina.
+     *
+     * L'audio è opzionale e può non essere più disponibile localmente; in quel caso mostriamo
+     * un feedback senza bloccare il resto del dettaglio.
+     *
+     * @param audioUri URI locale/remoto riproducibile dal player
+     * @sideEffects può avviare audio o mostrare un toast di errore
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun playAudio(audioUri: String) {
         val didStart = audioPlayer.play(audioUri)
         if (!didStart) {
@@ -249,6 +348,15 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Nasconde tastiera e overlay di dismiss.
+     *
+     * Centralizzare questa operazione mantiene coerenti back navigation, tap sugli overlay e
+     * perdita di focus dell'input.
+     *
+     * @sideEffects modifica focus, overlay e stato della tastiera software
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun hideKeyboard() {
         binding.pageCommentInput.clearFocus()
         setKeyboardDismissOverlaysVisible(false)
@@ -257,6 +365,15 @@ class PageDetailFragment : Fragment() {
         inputMethodManager.hideSoftInputFromWindow(binding.pageCommentInput.windowToken, 0)
     }
 
+    /**
+     * Torna alla schermata precedente usando il loading globale quando disponibile.
+     *
+     * Il fallback diretto su `popBackStack` mantiene funzionante il Fragment anche se ospitato
+     * in un'Activity che non implementa `GlobalLoadingHost`.
+     *
+     * @sideEffects nasconde tastiera e naviga indietro
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun navigateBackWithGlobalLoading() {
         hideKeyboard()
         val loadingHost = activity as? GlobalLoadingHost
@@ -270,12 +387,29 @@ class PageDetailFragment : Fragment() {
         )
     }
 
+    /**
+     * Mostra o nasconde le aree trasparenti usate per chiudere la tastiera.
+     *
+     * @param isVisible `true` quando l'input commento ha focus
+     * @sideEffects aggiorna visibilità degli overlay
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun setKeyboardDismissOverlaysVisible(isVisible: Boolean) {
         val visibility = if (isVisible) View.VISIBLE else View.GONE
         binding.pageKeyboardTopDismissOverlay.visibility = visibility
         binding.pageKeyboardBottomDismissOverlay.visibility = visibility
     }
 
+    /**
+     * Sposta il pulsante commento sopra o sotto l'input in base al focus.
+     *
+     * Quando la tastiera è aperta, portare il pulsante sopra l'input lo mantiene raggiungibile
+     * senza ridisegnare un layout separato.
+     *
+     * @param shouldMoveAbove indica se il pulsante deve precedere l'input nel container
+     * @sideEffects riordina view e margini del pulsante commento
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun setCommentButtonAboveInput(shouldMoveAbove: Boolean) {
         val parent = binding.pageCommentInputContent
         val button = binding.pageAddCommentButton
@@ -294,6 +428,13 @@ class PageDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Mostra un feedback breve solo quando il Fragment è ancora collegato all'Activity.
+     *
+     * @param message testo già pronto per l'utente
+     * @sideEffects può mostrare un Toast
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun showToast(message: String) {
         if (isAdded) {
             Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
@@ -304,6 +445,15 @@ class PageDetailFragment : Fragment() {
         private val appModule: AppModule,
         private val pageId: String?,
     ) : ViewModelProvider.Factory {
+        /**
+         * Crea il ViewModel usando la DI manuale dell'app.
+         *
+         * @param modelClass classe richiesta da `ViewModelProvider`
+         * @return istanza di `PageDetailViewModel`
+         * @throws ClassCastException se la factory viene usata per un ViewModel diverso
+         * @sideEffects alloca il ViewModel e collega i use case dal modulo applicativo
+         * @threadSafety demandata a `ViewModelProvider`
+         */
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return PageDetailViewModel(
@@ -323,6 +473,9 @@ class PageDetailFragment : Fragment() {
     }
 
     companion object {
+        /**
+         * Chiave Navigation con l'identificativo della pagina da mostrare.
+         */
         const val ARG_PAGE_ID = "pageId"
     }
 }

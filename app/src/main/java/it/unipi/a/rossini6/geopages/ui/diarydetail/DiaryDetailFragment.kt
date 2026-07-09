@@ -23,9 +23,17 @@ import it.unipi.a.rossini6.geopages.core.location.LocationService
 import it.unipi.a.rossini6.geopages.databinding.FragmentDiaryDetailBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.createpage.CreatePageFragment
+
 /**
- * Fragment che gestisce il dettaglio diario e la timeline delle pagine.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata dettaglio diario con cover e timeline pagine.
+ *
+ * Il Fragment inizializza RecyclerView, richiede la posizione per mostrare la distanza dal
+ * diario e delega al ViewModel caricamento, refresh e composizione dello stato.
+ *
+ * @sideEffects richiede permessi posizione, aggiorna RecyclerView e naviga verso pagina
+ * o creazione pagina
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView`
+ * e `onDestroyView`
  */
 class DiaryDetailFragment : Fragment() {
 
@@ -64,15 +72,36 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Crea il binding della schermata.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout dettaglio diario
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
         _binding = FragmentDiaryDetailBinding.inflate(inflater, container, false)
         return binding.root
     }
 
+    /**
+     * Configura RecyclerView, azioni e osservazione dello stato.
+     *
+     * La posizione è usata solo per arricchire la UI con la distanza: se non disponibile,
+     * il dettaglio resta comunque leggibile offline.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra adapter/listener, può richiedere permessi posizione e osserva LiveData
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         locationService = appModule.locationService
@@ -89,12 +118,28 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Rilascia binding e adapter della RecyclerView.
+     *
+     * @sideEffects scollega l'adapter per evitare riferimenti alla view distrutta
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         binding.diaryPagesRecycler.adapter = null
         _binding = null
         super.onDestroyView()
     }
 
+    /**
+     * Renderizza lo stato completo della schermata.
+     *
+     * Manteniamo qui solo decisioni di visibilità e binding XML: il contenuto testuale e le
+     * regole applicative arrivano già risolti dal ViewModel.
+     *
+     * @param state stato UI prodotto dal ViewModel
+     * @sideEffects aggiorna visibilità, testi, immagine cover e lista RecyclerView
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun renderState(state: DiaryDetailUiState) {
         diaryPagesAdapter.submitList(state.pages)
 
@@ -146,6 +191,15 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Naviga alla creazione pagina usando il diario attualmente mostrato.
+     *
+     * La Navigation argument resta il fallback perché lo stato può non essere ancora emesso
+     * quando l'utente interagisce molto rapidamente con la schermata.
+     *
+     * @sideEffects mostra un toast se il diario non è disponibile o avvia la navigazione
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun navigateToCreatePage() {
         val diaryId = viewModel.uiState.value?.diaryId ?: arguments?.getString(ARG_DIARY_ID)
         if (diaryId.isNullOrBlank()) {
@@ -159,6 +213,15 @@ class DiaryDetailFragment : Fragment() {
         )
     }
 
+    /**
+     * Recupera la posizione solo se il permesso è già concesso, altrimenti avvia la richiesta.
+     *
+     * Il dettaglio non forza la posizione come requisito: serve a mostrare un'informazione
+     * utile, mentre la lettura del diario deve restare disponibile.
+     *
+     * @sideEffects può avviare il permission launcher o aggiornare la posizione nel ViewModel
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun requestLastKnownLocation() {
         val hasFineLocation = ContextCompat.checkSelfPermission(
             requireContext(),
@@ -181,6 +244,15 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Passa al ViewModel l'ultima posizione nota quando disponibile.
+     *
+     * Gli esiti non validi non bloccano il dettaglio: la distanza è un arricchimento UI, non
+     * un requisito per leggere il diario.
+     *
+     * @sideEffects può aggiornare lo stato posizione nel ViewModel
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun loadLastKnownLocation() {
         when (val result = locationService.getLastKnownLocation()) {
             is LocationResult.Success -> viewModel.setUserLocation(result.location)
@@ -190,6 +262,13 @@ class DiaryDetailFragment : Fragment() {
         }
     }
 
+    /**
+     * Mostra un feedback breve solo quando il Fragment è ancora collegato all'Activity.
+     *
+     * @param message testo già pronto per l'utente
+     * @sideEffects può mostrare un Toast
+     * @threadSafety chiamare sul main thread Android
+     */
     private fun showToast(message: String) {
         if (isAdded) {
             Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
@@ -200,6 +279,15 @@ class DiaryDetailFragment : Fragment() {
         private val appModule: AppModule,
         private val diaryId: String?,
     ) : ViewModelProvider.Factory {
+        /**
+         * Crea il ViewModel usando la DI manuale dell'app.
+         *
+         * @param modelClass classe richiesta da `ViewModelProvider`
+         * @return istanza di `DiaryDetailViewModel`
+         * @throws ClassCastException se la factory viene usata per un ViewModel diverso
+         * @sideEffects alloca il ViewModel e collega i use case dal modulo applicativo
+         * @threadSafety demandata a `ViewModelProvider`
+         */
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return DiaryDetailViewModel(
@@ -219,6 +307,9 @@ class DiaryDetailFragment : Fragment() {
     }
 
     companion object {
+        /**
+         * Chiave Navigation con l'identificativo del diario da mostrare.
+         */
         const val ARG_DIARY_ID = "diaryId"
     }
 }

@@ -6,12 +6,22 @@ import android.media.MediaRecorder
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
+
 /**
- * Audio Recorder gestisce file locali e riproduzione/registrazione dei media creati nell app.
+ * Incapsula la registrazione audio delle pagine.
+ *
+ * La classe mantiene il ciclo di vita di [MediaRecorder] lontano dai Fragment,
+ * così la UI deve solo avviare, fermare o scartare una registrazione.
  */
 class AudioRecorder(
     private val context: Context,
 ) {
+    /**
+     * Riferimenti a un file audio locale controllato dall'app.
+     *
+     * @property uri URI sicuro da condividere con UI o player.
+     * @property file File fisico in cui [MediaRecorder] scrive la registrazione.
+     */
     data class LocalAudio(
         val uri: Uri,
         val file: File,
@@ -20,6 +30,11 @@ class AudioRecorder(
     private var recorder: MediaRecorder? = null
     private var outputFile: File? = null
 
+    /**
+     * Prepara un file audio vuoto per una pagina.
+     *
+     * @return File locale pronto per essere usato come destinazione di registrazione.
+     */
     fun createPageAudio(): LocalAudio {
         val directory = File(context.getExternalFilesDir(null), PAGE_AUDIO_DIRECTORY)
         if (!directory.exists()) {
@@ -36,7 +51,15 @@ class AudioRecorder(
         return LocalAudio(uri = uri, file = file)
     }
 
-    //TODO : sostituire MediaRecorder con recorder
+    /**
+     * Avvia una nuova registrazione audio.
+     *
+     * Ogni chiamata scarta eventuali registrazioni non concluse, così non restano
+     * recorder attivi o file parziali quando l'utente riprova.
+     *
+     * @param audio File locale su cui scrivere l'audio.
+     * @throws IllegalStateException se MediaRecorder fallisce durante `prepare` o `start`.
+     */
     fun start(audio: LocalAudio) {
         stopAndDiscard()
         outputFile = audio.file
@@ -52,6 +75,12 @@ class AudioRecorder(
         }
     }
 
+    /**
+     * Ferma la registrazione corrente e conserva il file prodotto.
+     *
+     * @return true se la registrazione è stata chiusa correttamente, false se non
+     * c'era un recorder attivo o se `stop` ha fallito.
+     */
     fun stop(): Boolean {
         val activeRecorder = recorder ?: return false
         return runCatching {
@@ -64,6 +93,12 @@ class AudioRecorder(
         }
     }
 
+    /**
+     * Ferma la registrazione corrente e rimuove il file parziale.
+     *
+     * È usata quando l'utente annulla o quando serve resettare lo stato prima di
+     * una nuova registrazione.
+     */
     fun stopAndDiscard() {
         recorder?.let { activeRecorder ->
             runCatching { activeRecorder.stop() }
@@ -74,8 +109,9 @@ class AudioRecorder(
         outputFile = null
     }
 
-    //TODO : Cambiare impostazione di questa funzione
     private fun createMediaRecorder(): MediaRecorder =
+        // Da Android S il costruttore con Context è quello preferito.
+        // sotto S resta necessario il costruttore deprecato per compatibilità.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(context)
         } else {

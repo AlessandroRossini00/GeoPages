@@ -7,12 +7,27 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+
 /**
- * Google Credential Service incapsula il supporto a Google Sign-In nativo e ai risultati delle credenziali.
+ * Incapsula il recupero di credenziali Google tramite Credential Manager.
+ *
+ * Il servizio restituisce solo l'id token: la validazione e la creazione della
+ * sessione restano nel repository remoto, mantenendo questo componente limitato
+ * all'integrazione Android/Google.
  */
 class GoogleCredentialService(
     private val webClientId: String,
 ) {
+    /**
+     * Avvia il flusso nativo Google e restituisce l'id token ottenuto.
+     *
+     * Richiede un Web Client ID reale: usare il placeholder porterebbe a errori
+     * poco leggibili dal provider, quindi viene controllato in anticipo.
+     *
+     * @param activity Activity necessaria per avviare flussi Android legati al ciclo di vita.
+     * @return Token Google da inviare al backend/Supabase.
+     * @throws IllegalStateException se il client id non è configurato o se la credenziale non è riconosciuta.
+     */
     suspend fun getGoogleIdToken(activity: Activity): GoogleCredentialResult {
         check(isConfigured) {
             "Configura GOOGLE_WEB_CLIENT_ID in local.properties prima di usare Google nativo."
@@ -45,6 +60,11 @@ class GoogleCredentialService(
         error("Credenziale Google non riconosciuta.")
     }
 
+    /**
+     * Indica se il servizio ha un Web Client ID utilizzabile.
+     *
+     * @return true quando il valore non è vuoto e non coincide con il placeholder di progetto.
+     */
     val isConfigured: Boolean
         get() = webClientId.isNotBlank() && webClientId != DEFAULT_GOOGLE_WEB_CLIENT_ID
 

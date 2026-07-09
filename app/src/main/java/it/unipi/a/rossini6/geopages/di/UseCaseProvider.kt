@@ -39,9 +39,25 @@ import it.unipi.a.rossini6.geopages.domain.usecase.page.GetDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.HasUserWrittenTodayUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.page.RefreshDiaryPagesUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.sync.ObserveSyncStatusUseCase
+
 /**
- * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
- * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ * Compone i casi d'uso del dominio a partire dalle interfacce repository.
+ *
+ * Il provider mantiene le regole applicative fuori da Activity, Fragment e ViewModel.
+ * Alcuni use case dipendono da altri use case per riusare regole già definite, per
+ * esempio la validazione prima del completamento profilo o i controlli prima della
+ * creazione di una pagina.
+ *
+ * @param networkMonitor sorgente dello stato rete usata dai casi d'uso di sincronizzazione
+ * @param authRepository repository per autenticazione locale/remota
+ * @param profileRepository repository dei profili utente
+ * @param diaryRepository repository dei diari
+ * @param diaryPageRepository repository delle pagine diario
+ * @param commentRepository repository dei commenti
+ * @param favoriteRepository repository dei preferiti
+ * @sideEffects crea i casi d'uso solo al primo accesso; non esegue operazioni di dominio
+ * durante la costruzione del provider
+ * @threadSafety usa `lazy` sincronizzato; i casi d'uso sono stateless e condivisibili
  */
 class UseCaseProvider(
     private val networkMonitor: NetworkMonitor,
@@ -52,6 +68,8 @@ class UseCaseProvider(
     private val commentRepository: CommentRepository,
     private val favoriteRepository: FavoriteRepository,
 ) {
+    // I use case vengono costruiti una sola volta per mantenere esplicito il grafo
+    // delle regole e ridurre oggetti duplicati nei ViewModel.
     val getCurrentUserUseCase: GetCurrentUserUseCase by lazy {
         GetCurrentUserUseCase(profileRepository)
     }

@@ -18,9 +18,21 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
 /**
- * ViewModel che gestisce la lista delle pagine preferite.
- * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ * ViewModel della schermata Preferiti.
+ *
+ * Osserva i preferiti dell'utente corrente dalla sorgente locale e avvia refresh remoti
+ * best-effort. La UI riceve solo `FavoritePageUiModel`, quindi non deve conoscere domain
+ * model, repository o regole di sincronizzazione.
+ *
+ * @param getCurrentUser use case per identificare l'utente proprietario dei preferiti
+ * @param getUserProfileById use case per mostrare nomi autore leggibili
+ * @param getFavoritePages use case per osservare le pagine preferite locali
+ * @param refreshFavoritePages use case per allineare i preferiti con la sorgente remota
+ * @param observeSyncStatus use case per esporre lo stato offline-first alla UI
+ * @sideEffects può avviare refresh remoti e aggiorna Flow interni di stato
+ * @threadSafety le mutazioni avvengono nel `viewModelScope`; osservare da lifecycle owner UI
  */
 class FavoritesViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
@@ -37,6 +49,15 @@ class FavoritesViewModel(
         refreshFavorites()
     }
 
+    /**
+     * Aggiorna la copia locale dei dati quando è disponibile una sorgente remota.
+     *
+     * Il refresh non blocca la lista locale: in assenza di rete, sessione o remoto disponibile,
+     * la schermata continua a mostrare i dati già presenti in Room.
+     *
+     * @sideEffects aggiorna `isRefreshing` e può invocare il repository remoto tramite use case
+     * @threadSafety può essere chiamata dal main thread; il lavoro asincrono vive nel `viewModelScope`
+     */
     fun refreshFavorites() {
         if (isRefreshing.value) return
         viewModelScope.launch {
@@ -50,6 +71,17 @@ class FavoritesViewModel(
         }
     }
 
+    /**
+     * Costruisce il flusso completo di stato per la schermata.
+     *
+     * Il flusso parte sempre da uno stato loading, risolve l'utente corrente e poi combina
+     * preferiti locali e stato sync. Se l'utente manca, emette uno stato vuoto invece di
+     * forzare la UI a conoscere il dettaglio dell'autenticazione.
+     *
+     * @return stream di `FavoritesUiState` pronto per essere convertito in `LiveData`
+     * @sideEffects nessuno diretto; osserva repository/use case che possono aggiornarsi nel tempo
+     * @threadSafety pensato per essere raccolto dal lifecycle della UI
+     */
     private fun observeFavoritePages(): Flow<FavoritesUiState> = flow {
         emit(FavoritesUiState(isLoading = true))
         val user = getCurrentUser()
@@ -78,6 +110,16 @@ class FavoritesViewModel(
             }
     }
 
+    /**
+     * Converte pagine di dominio in modelli Compose.
+     *
+     * I nomi autore vengono risolti una sola volta per lista corrente per evitare lookup
+     * ripetuti durante il rendering delle card.
+     *
+     * @return lista di modelli UI senza dipendenze dal domain layer
+     * @sideEffects può leggere i profili autore tramite use case
+     * @threadSafety chiamata da coroutine del ViewModel
+     */
     private suspend fun List<DiaryPage>.toUiModels(): List<FavoritePageUiModel> {
         val authorNames = map { page -> page.authorId }
             .distinct()

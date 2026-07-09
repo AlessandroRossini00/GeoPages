@@ -35,10 +35,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import it.unipi.a.rossini6.geopages.R
 
-@Composable
 /**
- * Funzione di supporto usata da gestisce la lista delle pagine preferite.
+ * Schermata Compose dei preferiti.
+ *
+ * La composable è stateless rispetto ai dati applicativi: riceve uno stato completo e
+ * propaga solo l'id pagina selezionato. Questo la rende riusabile e semplice da verificare
+ * senza dipendere direttamente da ViewModel o Navigation.
+ *
+ * @param state stato UI completo della schermata
+ * @param title titolo localizzato fornito dal Fragment
+ * @param emptyMessage messaggio localizzato per lista vuota
+ * @param onPageClick callback invocata con l'id pagina selezionata
+ * @sideEffects nessuno diretto; eventuale navigazione è delegata al callback
+ * @threadSafety eseguire nel runtime Compose sul main thread
  */
+@Composable
 fun FavoritesScreen(
     state: FavoritesUiState,
     title: String,
@@ -77,6 +88,18 @@ fun FavoritesScreen(
     }
 }
 
+/**
+ * Seleziona il contenuto da mostrare in base allo stato della schermata.
+ *
+ * Lo stato loading lascia spazio al loader globale del Fragment, evitando due indicatori
+ * concorrenti nella stessa schermata.
+ *
+ * @param state stato UI corrente
+ * @param emptyMessage messaggio da mostrare quando non ci sono preferiti
+ * @param onPageClick callback per l'apertura del dettaglio pagina
+ * @sideEffects nessuno diretto
+ * @threadSafety eseguire nel runtime Compose sul main thread
+ */
 @Composable
 private fun FavoritesContent(
     state: FavoritesUiState,
@@ -138,6 +161,17 @@ private fun FavoritesContent(
     }
 }
 
+/**
+ * Card di una pagina preferita.
+ *
+ * La card non calcola dati né accede a risorse di dominio: visualizza il modello già
+ * preparato dal ViewModel e propaga l'interazione verso il Fragment.
+ *
+ * @param page modello UI della pagina preferita
+ * @param onClick callback di apertura dettaglio
+ * @sideEffects può invocare `onClick` quando l'utente seleziona la card
+ * @threadSafety eseguire nel runtime Compose sul main thread
+ */
 @Composable
 private fun FavoritePageCard(
     page: FavoritePageUiModel,
@@ -229,6 +263,19 @@ private fun FavoritePageCard(
     }
 }
 
+/**
+ * Badge compatto per indicare media associati alla pagina.
+ *
+ * Il componente isola lo stile dei badge immagine/audio, così eventuali modifiche visuali
+ * restano localizzate senza duplicare layout e colori nelle card.
+ *
+ * @param text testo localizzato del badge
+ * @param iconRes risorsa drawable dell'icona
+ * @param backgroundColor colore di sfondo
+ * @param contentColor colore di testo e icona
+ * @sideEffects nessuno diretto
+ * @threadSafety eseguire nel runtime Compose sul main thread
+ */
 @Composable
 private fun MediaChip(
     text: String,

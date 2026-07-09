@@ -23,9 +23,16 @@ import it.unipi.a.rossini6.geopages.databinding.FragmentLoginBinding
 import it.unipi.a.rossini6.geopages.di.AppModule
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import kotlinx.coroutines.launch
+
 /**
- * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata di login email/password e Google.
+ *
+ * Il Fragment gestisce solo binding XML, input utente, launcher Android e navigazione.
+ * La logica auth resta nel ViewModel per evitare che lifecycle e repository si mescolino
+ * nella UI.
+ *
+ * @sideEffects mostra toast/loading globale, avvia Credential Manager e naviga dopo auth
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView` e `onDestroyView`
  */
 class LoginFragment : Fragment() {
     private var _binding: FragmentLoginBinding? = null
@@ -40,6 +47,16 @@ class LoginFragment : Fragment() {
     private val appModule: AppModule
         get() = (requireActivity().application as GeoPagesApplication).appModule
 
+    /**
+     * Crea il binding della schermata.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout login
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -49,6 +66,17 @@ class LoginFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Collega listener UI e osservazione dello stato auth.
+     *
+     * La navigazione viene consumata subito tramite `onNavigationHandled` per evitare che
+     * un nuovo observer ripeta la stessa navigazione dopo una ricreazione della view.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, osserva LiveData e può navigare
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -86,6 +114,12 @@ class LoginFragment : Fragment() {
         }
     }
 
+    /**
+     * Rilascia il binding della view.
+     *
+     * @sideEffects invalida il riferimento al binding per evitare leak della view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
@@ -172,7 +206,7 @@ class LoginFragment : Fragment() {
                 )
             } catch (_: GetCredentialCancellationException) {
                 Log.d(TAG, "Google account picker cancelled")
-                // User closed the native Google account picker.
+                // La chiusura volontaria del picker non è un errore utente: non mostriamo toast.
             } catch (error: Exception) {
                 Log.e(TAG, "Native Google sign-in failed", error)
                 showToast(error.message ?: "Errore durante l'accesso con Google.")
@@ -216,6 +250,7 @@ class LoginFragment : Fragment() {
         get() = activity as? GlobalLoadingHost
 
     private companion object {
+        /** Tag stabile per filtrare i log del flusso login. */
         const val TAG = "LoginFragment"
     }
 }

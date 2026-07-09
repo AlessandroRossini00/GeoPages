@@ -30,9 +30,15 @@ import it.unipi.a.rossini6.geopages.ui.camera.CameraCaptureFragment
 import it.unipi.a.rossini6.geopages.ui.common.GlobalLoadingHost
 import java.util.Calendar
 import java.util.Locale
+
 /**
- * Fragment che gestisce il flusso UI di autenticazione e completamento profilo.
- * Osserva il ViewModel, aggiorna il binding e gestisce solo interazioni di schermata.
+ * Schermata di completamento del profilo utente.
+ *
+ * Il Fragment gestisce form, DatePicker, permesso camera e ritorno dalla schermata
+ * CameraX. Validazione e salvataggio restano nel ViewModel/use case.
+ *
+ * @sideEffects richiede permessi, apre la camera interna, mostra toast/loading globale e naviga dopo salvataggio
+ * @threadSafety usare sul main thread Android; il binding è valido solo tra `onCreateView` e `onDestroyView`
  */
 class CompleteProfileFragment : Fragment() {
     private var _binding: FragmentCompleteProfileBinding? = null
@@ -59,6 +65,16 @@ class CompleteProfileFragment : Fragment() {
         }
     }
 
+    /**
+     * Crea il binding della schermata.
+     *
+     * @param inflater inflater fornito dal FragmentManager
+     * @param container parent opzionale della view
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @return root view del layout completamento profilo
+     * @sideEffects inizializza il binding di view
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -68,6 +84,17 @@ class CompleteProfileFragment : Fragment() {
         return binding.root
     }
 
+    /**
+     * Collega form, picker, camera e osservazione dello stato profilo.
+     *
+     * Quando il profilo è completato, l'evento viene consumato prima della navigazione per
+     * evitare rientri multipli verso la mappa dopo ricreazioni della view.
+     *
+     * @param view root view già creata
+     * @param savedInstanceState stato Android ripristinato, se presente
+     * @sideEffects registra listener, osserva LiveData, può aprire camera e navigare
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
@@ -108,6 +135,12 @@ class CompleteProfileFragment : Fragment() {
         }
     }
 
+    /**
+     * Rilascia il binding della view e chiude il loading se non stiamo navigando.
+     *
+     * @sideEffects può nascondere il loading globale e invalida il binding
+     * @threadSafety chiamato dal framework sul main thread
+     */
     override fun onDestroyView() {
         if (!isNavigatingAfterCompletion) {
             loadingHost?.hideGlobalLoading()
@@ -118,7 +151,7 @@ class CompleteProfileFragment : Fragment() {
 
     private fun observeCameraResult() {
         /*
-         * Il profilo non apre piu una app fotocamera esterna. La foto arriva
+         * Il profilo non apre una app fotocamera esterna. La foto arriva
          * dalla schermata CameraX interna, che torna qui usando SavedStateHandle.
          */
         val savedStateHandle = findNavController().currentBackStackEntry?.savedStateHandle ?: return
@@ -271,6 +304,15 @@ class CompleteProfileFragment : Fragment() {
     private class CompleteProfileViewModelFactory(
         private val appModule: AppModule,
     ) : ViewModelProvider.Factory {
+        /**
+         * Crea il ViewModel profilo usando la DI manuale dell'app.
+         *
+         * @param modelClass classe richiesta da `ViewModelProvider`
+         * @return istanza di `CompleteProfileViewModel`
+         * @throws ClassCastException se la factory viene usata per un ViewModel diverso
+         * @sideEffects nessuno oltre all'allocazione del ViewModel
+         * @threadSafety demandata a `ViewModelProvider`
+         */
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return CompleteProfileViewModel(

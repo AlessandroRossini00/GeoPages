@@ -30,9 +30,26 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
 /**
- * ViewModel che gestisce dettaglio pagina, commenti e preferiti.
- * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ * ViewModel del dettaglio pagina.
+ *
+ * Coordina caricamento pagina, commenti, preferiti, profili autore e stato sync. Il Fragment
+ * resta responsabile solo di binding XML/Compose, audio e interazioni Android.
+ *
+ * @param pageId identificativo pagina ricevuto dalla Navigation
+ * @param getOrCreateLocalUser use case per garantire l'utente autore dei commenti/preferiti
+ * @param getUserProfileById use case per mostrare nomi autore leggibili
+ * @param getDiaryPageById use case per caricare il contenuto pagina
+ * @param getPageComments use case per osservare i commenti locali
+ * @param refreshPageComments use case per aggiornare i commenti dalla sorgente remota
+ * @param addComment use case per salvare un nuovo commento
+ * @param getFavoritePages use case per osservare le pagine preferite dell'utente
+ * @param refreshFavoritePages use case per aggiornare i preferiti dalla sorgente remota
+ * @param toggleFavorite use case per aggiungere o rimuovere la pagina dai preferiti
+ * @param observeSyncStatus use case per esporre lo stato offline-first alla UI
+ * @sideEffects aggiorna LiveData, avvia refresh remoti best-effort ed emette eventi UI
+ * @threadSafety le mutazioni avvengono nel `viewModelScope`; osservare da lifecycle owner UI
  */
 class PageDetailViewModel(
     private val pageId: String?,
@@ -63,10 +80,29 @@ class PageDetailViewModel(
         loadPage()
     }
 
+    /**
+     * Aggiorna il testo temporaneo del commento.
+     *
+     * Manteniamo il draft nello stato per conservare l'input durante refresh di commenti,
+     * preferiti o sync status.
+     *
+     * @param text testo corrente inserito dall'utente
+     * @sideEffects aggiorna lo stato UI e pulisce eventuali errori precedenti
+     * @threadSafety chiamare dal main thread UI
+     */
     fun onCommentDraftChanged(text: String) {
         _uiState.value = currentState().copy(commentDraft = text, errorMessage = null)
     }
 
+    /**
+     * Salva un nuovo commento sulla pagina corrente.
+     *
+     * Il testo viene validato nel ViewModel perché la regola appartiene al flusso di
+     * inserimento commento, non al componente grafico dell'input.
+     *
+     * @sideEffects può inserire un commento, aggiornare stato di submit ed emettere messaggi
+     * @threadSafety chiamare dal main thread UI
+     */
     fun addComment() {
         val state = currentState()
         val currentPage = page
@@ -110,6 +146,15 @@ class PageDetailViewModel(
         }
     }
 
+    /**
+     * Inverte lo stato preferito della pagina corrente.
+     *
+     * Il use case gestisce la semantica offline-first del preferito; il ViewModel espone solo
+     * lo stato di submit per evitare interazioni duplicate mentre l'operazione è in corso.
+     *
+     * @sideEffects può creare, riattivare o marcare come rimosso un preferito
+     * @threadSafety chiamare dal main thread UI
+     */
     fun toggleFavorite() {
         val currentPage = page
         val currentUser = user
@@ -135,6 +180,15 @@ class PageDetailViewModel(
         }
     }
 
+    /**
+     * Aggiorna commenti e preferiti dalla sorgente remota.
+     *
+     * Il refresh è best-effort: la pagina resta leggibile usando i dati locali anche quando
+     * la rete o la sessione remota non sono disponibili.
+     *
+     * @sideEffects può aggiornare cache locale di commenti/preferiti e stato sync
+     * @threadSafety chiamare dal main thread UI
+     */
     fun refreshRemoteData() {
         val currentPage = page ?: return
         val currentUser = user ?: return
@@ -145,6 +199,15 @@ class PageDetailViewModel(
         )
     }
 
+    /**
+     * Carica la pagina e avvia l'osservazione combinata di commenti, preferiti e sync.
+     *
+     * Dopo il primo caricamento del contenuto, commenti e preferiti restano reattivi tramite
+     * Flow: modifiche locali o refresh remoti aggiornano lo stato senza ricreare la schermata.
+     *
+     * @sideEffects aggiorna LiveData, salva riferimenti a pagina/utente e può avviare refresh remoto
+     * @threadSafety chiamata dal `viewModelScope`
+     */
     private fun loadPage() {
         viewModelScope.launch {
             if (pageId.isNullOrBlank()) {
@@ -206,6 +269,17 @@ class PageDetailViewModel(
         }
     }
 
+    /**
+     * Esegue il refresh remoto della parte variabile della pagina.
+     *
+     * Commenti e preferiti possono cambiare spesso rispetto al contenuto della pagina, quindi
+     * vengono aggiornati separatamente senza bloccare la visualizzazione del testo principale.
+     *
+     * @param pageId pagina per cui aggiornare i commenti
+     * @param userId utente per cui aggiornare i preferiti
+     * @sideEffects aggiorna flag refresh, cache locale ed eventuale errore UI
+     * @threadSafety chiamata da coroutine del ViewModel
+     */
     private fun refreshRemoteData(pageId: String, userId: String) {
         viewModelScope.launch {
             isRefreshingRemote.value = true
@@ -222,6 +296,20 @@ class PageDetailViewModel(
         }
     }
 
+    /**
+     * Converte la pagina di dominio nello stato completo della schermata.
+     *
+     * La conversione include autore, media, commenti e preferito già risolti, lasciando al
+     * Fragment solo il binding delle view.
+     *
+     * @param comments commenti già pronti per la UI
+     * @param isFavorite stato preferito corrente
+     * @param syncStatus stato sync da mostrare
+     * @param errorMessage errore opzionale da propagare alla schermata
+     * @return stato UI della pagina
+     * @sideEffects può leggere la cache/profilo autore
+     * @threadSafety chiamata da coroutine del ViewModel
+     */
     private suspend fun DiaryPage.toUiState(
         comments: List<CommentUiModel>,
         isFavorite: Boolean,
@@ -241,6 +329,14 @@ class PageDetailViewModel(
             errorMessage = errorMessage,
         )
 
+    /**
+     * Converte un commento di dominio nel modello Compose.
+     *
+     * @param authorName nome autore già risolto
+     * @return modello UI del commento
+     * @sideEffects nessuno
+     * @threadSafety stateless
+     */
     private fun Comment.toUiModel(authorName: String): CommentUiModel =
         CommentUiModel(
             commentId = id,
@@ -249,6 +345,17 @@ class PageDetailViewModel(
             createdAtText = DateUtils.formatTimestampForUi(createdAt),
         )
 
+    /**
+     * Risolve e memorizza il nome visualizzato per un utente.
+     *
+     * La cache evita lookup ripetuti mentre la lista commenti viene riconsegnata dai Flow,
+     * riducendo lavoro inutile durante refresh e nuovi commenti.
+     *
+     * @param userId identificativo dell'autore
+     * @return nome da mostrare nella UI
+     * @sideEffects può leggere il profilo utente e aggiornare la cache in memoria
+     * @threadSafety chiamata da coroutine del ViewModel
+     */
     private suspend fun resolveUserDisplayName(userId: String): String {
         if (userId.isBlank()) return userId
         userDisplayNames[userId]?.let { displayName -> return displayName }
@@ -261,6 +368,15 @@ class PageDetailViewModel(
     private fun UserProfile.displayName(): String =
         username.ifBlank { fullName.orEmpty() }.ifBlank { id }
 
+    /**
+     * Restituisce lo stato corrente o uno stato vuoto di fallback.
+     *
+     * Questo evita controlli null ripetuti nelle transizioni di submit/refresh.
+     *
+     * @return stato UI corrente
+     * @sideEffects nessuno
+     * @threadSafety leggere dal main thread UI
+     */
     private fun currentState(): PageDetailUiState =
         _uiState.value ?: PageDetailUiState()
 }

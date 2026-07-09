@@ -17,6 +17,17 @@ import it.unipi.a.rossini6.geopages.data.local.entity.DiaryPageEntity
 import it.unipi.a.rossini6.geopages.data.local.entity.FavoriteEntity
 import it.unipi.a.rossini6.geopages.data.local.entity.UserProfileEntity
 
+/**
+ * Database Room locale dell'app.
+ *
+ * Room è la sorgente immediata della UI nel flusso offline-first: l'app legge prima da
+ * SQLite e lascia ai repository il compito di sincronizzare con Supabase quando possibile.
+ * Per questo lo schema locale contiene anche metadati operativi, come `syncStatus`, che non
+ * appartengono ai modelli di dominio.
+ *
+ * @sideEffects crea e migra il database SQLite quando Room apre la connessione
+ * @threadSafety gestita da Room; i DAO generati sono sicuri per l'uso da coroutine
+ */
 @Database(
     entities = [
         UserProfileEntity::class,
@@ -29,21 +40,81 @@ import it.unipi.a.rossini6.geopages.data.local.entity.UserProfileEntity
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
+    /**
+     * Espone le operazioni locali sui profili utente.
+     *
+     * @return DAO generato da Room per leggere e scrivere la tabella `user_profiles`
+     * @sideEffects nessuno; l'accesso al DAO non esegue query
+     * @threadSafety sicura; Room fornisce implementazioni condivisibili tra coroutine
+     */
     abstract fun userProfileDao(): UserProfileDao
+
+    /**
+     * Espone le operazioni locali sui diari geolocalizzati.
+     *
+     * @return DAO generato da Room per leggere, osservare e sincronizzare la tabella `diaries`
+     * @sideEffects nessuno; l'accesso al DAO non esegue query
+     * @threadSafety sicura; Room fornisce implementazioni condivisibili tra coroutine
+     */
     abstract fun diaryDao(): DiaryDao
+
+    /**
+     * Espone le operazioni locali sulle pagine dei diari.
+     *
+     * @return DAO generato da Room per leggere, osservare e sincronizzare la tabella `diary_pages`
+     * @sideEffects nessuno; l'accesso al DAO non esegue query
+     * @threadSafety sicura; Room fornisce implementazioni condivisibili tra coroutine
+     */
     abstract fun diaryPageDao(): DiaryPageDao
+
+    /**
+     * Espone le operazioni locali sui commenti delle pagine.
+     *
+     * @return DAO generato da Room per leggere, osservare e sincronizzare la tabella `comments`
+     * @sideEffects nessuno; l'accesso al DAO non esegue query
+     * @threadSafety sicura; Room fornisce implementazioni condivisibili tra coroutine
+     */
     abstract fun commentDao(): CommentDao
+
+    /**
+     * Espone le operazioni locali sui preferiti.
+     *
+     * @return DAO generato da Room per leggere, osservare e sincronizzare la tabella `favorites`
+     * @sideEffects nessuno; l'accesso al DAO non esegue query
+     * @threadSafety sicura; Room fornisce implementazioni condivisibili tra coroutine
+     */
     abstract fun favoriteDao(): FavoriteDao
 
     companion object {
+        /**
+         * Nome del file SQLite locale creato da Room.
+         *
+         * Deve restare stabile tra versioni dell'app: cambiarlo farebbe creare un database
+         * nuovo sul dispositivo, lasciando i dati esistenti nel vecchio file.
+         */
         private const val DATABASE_NAME = "geopages.db"
 
+        /**
+         * Istanza singleton del database Room.
+         *
+         * `@Volatile` garantisce che i thread vedano l'istanza pubblicata dopo la creazione,
+         * rendendo corretto il double-check usato in `getInstance`.
+         */
         @Volatile
         private var instance: AppDatabase? = null
-/**
- * Funzione di supporto usata da gestisce persistenza locale e stato necessario all uso offline.
- */
 
+        /**
+         * Restituisce l'unica istanza Room usata dall'app.
+         *
+         * Il doppio controllo con `@Volatile` evita di costruire più database in caso di
+         * accessi concorrenti durante l'avvio, mantenendo però il percorso veloce senza lock
+         * dopo la prima inizializzazione.
+         *
+         * @param context contesto Android usato tramite `applicationContext` per evitare leak
+         * @return istanza singleton del database Room
+         * @sideEffects può creare il file SQLite e applicare le migration registrate
+         * @threadSafety sicura; la sezione `synchronized` protegge la creazione dell'istanza
+         */
         fun getInstance(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -56,7 +127,22 @@ abstract class AppDatabase : RoomDatabase() {
                     .also { instance = it }
             }
 
+        /**
+         * Migration dalla prima versione locale allo schema con profilo utente esteso.
+         *
+         * Resta come oggetto esplicito perché Room deve poter ricostruire il percorso di
+         * aggiornamento per installazioni che saltano più versioni dell'app.
+         */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
+            /**
+             * Aggiunge i campi profilo introdotti dopo la prima versione locale.
+             *
+             * L'indice unico su username protegge la coerenza locale prima ancora della
+             * futura sincronizzazione remota.
+             *
+             * @param db database SQLite aperto da Room durante la migration
+             * @sideEffects modifica schema e indici del database locale
+             */
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE user_profiles ADD COLUMN fullName TEXT")
                 db.execSQL("ALTER TABLE user_profiles ADD COLUMN birthDate TEXT")
@@ -67,7 +153,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration che introduce i metadati operativi necessari alla sincronizzazione.
+         *
+         * I dati già presenti vengono marcati `SYNCED` per non trattarli come nuove modifiche
+         * locali quando l'utente aggiorna l'app.
+         */
         private val MIGRATION_2_3 = object : Migration(2, 3) {
+            /**
+             * Introduce i metadati necessari alla sincronizzazione offline-first.
+             *
+             * I default `SYNCED` preservano i dati esistenti: i record creati prima della
+             * sync vengono considerati già allineati, evitando upload retroattivi non voluti.
+             *
+             * @param db database SQLite aperto da Room durante la migration
+             * @sideEffects aggiunge colonne operative alle tabelle locali
+             */
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE diaries ADD COLUMN syncStatus TEXT NOT NULL DEFAULT 'SYNCED'",
@@ -87,7 +188,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Migration che riallinea lo schema locale con relazioni più esplicite.
+         *
+         * Le tabelle figlie vengono ricostruite per aggiungere foreign key e indici senza
+         * perdere i record ancora coerenti con le relazioni padre.
+         */
         private val MIGRATION_3_4 = object : Migration(3, 4) {
+            /**
+             * Ricostruisce le tabelle figlie per introdurre foreign key e indici.
+             *
+             * SQLite non permette di aggiungere foreign key complete con un semplice
+             * `ALTER TABLE`, quindi la migration crea nuove tabelle, copia solo righe
+             * ancora coerenti e poi sostituisce le vecchie strutture.
+             *
+             * @param db database SQLite aperto da Room durante la migration
+             * @sideEffects ricrea tabelle e indici preservando solo dati con relazioni valide
+             */
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS index_diaries_createdBy ON diaries(createdBy)",

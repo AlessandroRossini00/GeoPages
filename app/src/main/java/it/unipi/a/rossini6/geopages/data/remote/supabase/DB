@@ -71,3 +71,7 @@ on conflict (id) do nothing;
 insert into storage.buckets (id, name, public)
 values ('page-images', 'page-images', true)
 on conflict (id) do nothing;
+
+insert into storage.buckets (id, name, public)
+values ('page-audio', 'page-audio', true)
+on conflict (id) do nothing;

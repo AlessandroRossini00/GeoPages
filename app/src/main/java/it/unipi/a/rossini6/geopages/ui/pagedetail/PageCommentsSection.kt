@@ -1,6 +1,7 @@
 package it.unipi.a.rossini6.geopages.ui.pagedetail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,14 +17,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-@Composable
 /**
- * Funzione di supporto usata da gestisce dettaglio pagina, commenti e preferiti.
+ * Sezione Compose che renderizza i commenti della pagina.
+ *
+ * Viene usata dentro un Fragment XML per mantenere il layout principale tradizionale e usare
+ * Compose solo dove semplifica la lista compatta dei commenti.
+ *
+ * @param comments commenti già preparati dal ViewModel per il rendering
+ * @sideEffects nessuno diretto
+ * @threadSafety eseguire nel runtime Compose sul main thread
  */
+@Composable
 fun PageCommentsSection(
     comments: List<CommentUiModel>,
 ) {
@@ -39,6 +46,16 @@ fun PageCommentsSection(
     }
 }
 
+/**
+ * Card visuale di un singolo commento.
+ *
+ * La card riceve dati già formattati: non risolve autori, date o regole di visibilità per
+ * restare un componente puramente presentazionale.
+ *
+ * @param comment modello UI del commento
+ * @sideEffects nessuno diretto
+ * @threadSafety eseguire nel runtime Compose sul main thread
+ */
 @Composable
 private fun CommentCard(
     comment: CommentUiModel,

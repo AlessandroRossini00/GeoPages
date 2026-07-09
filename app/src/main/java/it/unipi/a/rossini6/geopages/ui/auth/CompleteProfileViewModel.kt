@@ -10,9 +10,17 @@ import it.unipi.a.rossini6.geopages.domain.usecase.auth.CompleteUserProfileUseCa
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.GetCurrentUserUseCase
 import it.unipi.a.rossini6.geopages.domain.usecase.auth.ProfileValidationError
 import kotlinx.coroutines.launch
+
 /**
- * ViewModel che gestisce il flusso UI di autenticazione e completamento profilo.
- * Prepara UiState/UiEvent e mantiene la logica fuori dal Fragment.
+ * ViewModel della schermata di completamento profilo.
+ *
+ * Mantiene il form profilo, delega validazione e salvataggio ai use case e converte gli
+ * errori tipizzati del dominio in messaggi leggibili dalla UI.
+ *
+ * @param getCurrentUser use case per precaricare il profilo corrente
+ * @param completeUserProfile use case che valida unicità username e salva il profilo
+ * @sideEffects aggiorna `uiState` e può salvare il profilo tramite use case
+ * @threadSafety le mutazioni di stato avvengono nel `viewModelScope`; usare dal main thread UI
  */
 class CompleteProfileViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
@@ -40,22 +48,59 @@ class CompleteProfileViewModel(
         }
     }
 
+    /**
+     * Aggiorna lo username nel form profilo.
+     *
+     * @param username valore corrente del campo username
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onUsernameChanged(username: String) {
         _uiState.value = currentState().copy(username = username, errorMessage = null)
     }
 
+    /**
+     * Aggiorna il nome completo nel form profilo.
+     *
+     * @param fullName valore corrente del campo nome completo
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onFullNameChanged(fullName: String) {
         _uiState.value = currentState().copy(fullName = fullName, errorMessage = null)
     }
 
+    /**
+     * Aggiorna la data di nascita selezionata.
+     *
+     * @param birthDate data in formato ISO usata dal dominio
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onBirthDateChanged(birthDate: String) {
         _uiState.value = currentState().copy(birthDate = birthDate, errorMessage = null)
     }
 
+    /**
+     * Aggiorna l'avatar selezionato/scattato per il profilo.
+     *
+     * @param avatarUri URI dell'immagine prodotta dal flusso fotocamera
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onAvatarSelected(avatarUri: String) {
         _uiState.value = currentState().copy(avatarUri = avatarUri, errorMessage = null)
     }
 
+    /**
+     * Valida e salva i dati correnti del profilo.
+     *
+     * Il ViewModel non duplica le regole: interpreta solo il risultato del use case e
+     * produce stato UI o messaggi localizzati.
+     *
+     * @sideEffects può salvare il profilo tramite use case e aggiornare `uiState`
+     * @threadSafety evita stato condiviso esterno tranne `currentProfile`, aggiornato nel main flow UI
+     */
     fun save() {
         val state = currentState()
         viewModelScope.launch {
@@ -101,10 +146,21 @@ class CompleteProfileViewModel(
         }
     }
 
+    /**
+     * Consuma l'evento di navigazione dopo completamento profilo.
+     *
+     * @sideEffects aggiorna `uiState`
+     * @threadSafety usare dal main thread UI
+     */
     fun onNavigationHandled() {
         _uiState.value = currentState().copy(isCompleted = false)
     }
 
+    /**
+     * Traduce errori di dominio in messaggi mostrabili nella schermata.
+     *
+     * Manteniamo la traduzione qui perché il dominio non deve dipendere da stringhe UI.
+     */
     private fun validationErrorMessage(error: ProfileValidationError): String =
         when (error) {
             ProfileValidationError.USERNAME_EMPTY -> "Inserisci uno username."
@@ -119,6 +175,12 @@ class CompleteProfileViewModel(
             ProfileValidationError.AVATAR_EMPTY -> "Aggiungi una foto profilo."
         }
 
+    /**
+     * Normalizza gli errori di salvataggio non tipizzati.
+     *
+     * Alcuni backend espongono conflitti username come errori generici: questa mappatura
+     * evita di mostrare messaggi tecnici all'utente.
+     */
     private fun saveErrorMessage(error: Exception): String {
         val message = error.message.orEmpty()
         return if (

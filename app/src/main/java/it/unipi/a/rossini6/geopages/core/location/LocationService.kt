@@ -11,8 +11,13 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+
 /**
- * Location Service gestisce posizione, distanza e risultati legati alla geolocalizzazione.
+ * Servizio centrale per recuperare la posizione dell'utente.
+ *
+ * La classe incapsula controlli permessi, provider Android e gestione delle
+ * `SecurityException`, così i Fragment possono ragionare solo su [LocationResult]
+ * senza conoscere i dettagli di `LocationManager`.
  */
 class LocationService(
     private val context: Context,
@@ -30,6 +35,16 @@ class LocationService(
                 Manifest.permission.ACCESS_COARSE_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Recupera una posizione adatta al rendering della UI.
+     *
+     * Prova prima una lettura fresca, ma accetta la migliore posizione già nota
+     * se il timeout scade. Questo compromesso rende mappa e schermate più rapide
+     * senza bloccare l'utente quando il GPS è lento.
+     *
+     * @return [LocationResult.Success] con coordinate disponibili, oppure uno
+     * stato esplicito per permessi mancanti, provider disabilitati o posizione non disponibile.
+     */
     suspend fun getCurrentLocation(): LocationResult {
         if (!hasLocationPermission()) return LocationResult.PermissionMissing
 
@@ -37,7 +52,7 @@ class LocationService(
         if (providers.isEmpty()) return LocationResult.ProviderDisabled
 
         // Usata quando la UI deve essere rapida: prova una posizione fresca,
-        // ma se il GPS e lento ricade sulla migliore posizione gia nota.
+        // ma se il GPS è lento ricade sulla migliore posizione già nota.
         val lastKnownLocation = bestLastKnownLocation(providers)
         val freshLocation = withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS) {
             requestSingleLocation(providers)
@@ -51,6 +66,15 @@ class LocationService(
         }
     }
 
+    /**
+     * Recupera una posizione corrente senza fallback alla cache.
+     *
+     * È pensata per azioni che salvano dati geolocalizzati, come creare un diario
+     * o una pagina. Usare una posizione vecchia in questi casi potrebbe associare
+     * il contenuto a un luogo sbagliato.
+     *
+     * @return [LocationResult.Success] solo se viene ottenuta una lettura fresca.
+     */
     suspend fun getFreshCurrentLocation(): LocationResult {
         if (!hasLocationPermission()) return LocationResult.PermissionMissing
 
@@ -70,6 +94,14 @@ class LocationService(
         }
     }
 
+    /**
+     * Restituisce la migliore posizione già nota senza richiedere aggiornamenti.
+     *
+     * È utile per inizializzare velocemente la mappa prima che arrivi una lettura
+     * più aggiornata.
+     *
+     * @return Risultato della cache di sistema o stato di errore gestibile dalla UI.
+     */
     fun getLastKnownLocation(): LocationResult {
         if (!hasLocationPermission()) return LocationResult.PermissionMissing
 
@@ -93,6 +125,8 @@ class LocationService(
     private fun bestLastKnownLocation(providers: List<String>): Location? {
         if (!hasLocationPermission()) return null
 
+        // Preferiamo la posizione più recente e, a parità , quella più accurata.
+        // I provider possono lanciare SecurityException se i permessi cambiano durante la lettura.
         return providers
             .mapNotNull { provider ->
                 try {
@@ -119,6 +153,11 @@ class LocationService(
 
             providers.forEach { provider ->
                 val listener = object : LocationListener {
+                    /**
+                     * Riceve la prima posizione prodotta da uno dei provider registrati.
+                     *
+                     * @param location Posizione Android restituita dal provider.
+                     */
                     override fun onLocationChanged(location: Location) {
                         // Vince il primo provider che risponde. Dopo la prima posizione
                         // puliamo tutti i listener per non consumare batteria inutilmente.

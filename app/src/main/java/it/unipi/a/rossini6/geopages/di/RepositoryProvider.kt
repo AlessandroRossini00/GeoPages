@@ -24,9 +24,23 @@ import it.unipi.a.rossini6.geopages.domain.repository.DiaryPageRepository
 import it.unipi.a.rossini6.geopages.domain.repository.DiaryRepository
 import it.unipi.a.rossini6.geopages.domain.repository.FavoriteRepository
 import it.unipi.a.rossini6.geopages.domain.repository.ProfileRepository
+
 /**
- * Componente DI manuale che costruisce e collega manualmente le dipendenze dell applicazione.
- * Centralizza la creazione delle dipendenze senza introdurre framework esterni.
+ * Costruisce i repository concreti e decide il confine locale/remoto dell'app.
+ *
+ * Il provider mantiene il fallback offline-first in un punto solo: se Supabase non è
+ * configurato espone repository locali, altrimenti collega repository remoti e wrapper
+ * offline-first. In questo modo use case e ViewModel dipendono sempre dalle interfacce
+ * di dominio e non devono conoscere la configurazione dell'ambiente.
+ *
+ * @param context contesto usato per componenti locali che richiedono accesso applicativo
+ * @param database istanza Room condivisa dal layer data
+ * @param supabaseClientProvider provider remoto opzionale; `null` mantiene il flusso solo locale
+ * @param networkMonitor osservatore di rete usato dai repository remoti/offline-first
+ * @param requestSync callback con cui i repository chiedono un retry di sincronizzazione
+ * @sideEffects crea repository e servizi remoti al primo accesso; può inizializzare storage locale
+ * e client Supabase quando configurato
+ * @threadSafety usa `lazy` sincronizzato; i repository esposti sono pensati come singleton applicativi
  */
 class RepositoryProvider(
     context: Context,
@@ -37,6 +51,8 @@ class RepositoryProvider(
 ) {
     private val applicationContext = context.applicationContext
 
+    // La parte auth locale resta disponibile anche quando Supabase non è configurato,
+    // così il progetto continua a funzionare come app offline-first.
     private val localAuthRepository: LocalAuthRepository by lazy {
         LocalAuthRepository()
     }
@@ -60,6 +76,9 @@ class RepositoryProvider(
         )
     }
 
+    // IMPORTANTE:
+    // Il fallback locale/remoto deve restare concentrato qui. Spostarlo nei ViewModel
+    // introdurrebbe dipendenze dal layer data dentro la UI e renderebbe fragile la sync.
     val profileRepository: ProfileRepository by lazy {
         val supabaseClient = supabaseClientProvider?.client
         if (supabaseClient == null) {
@@ -106,6 +125,8 @@ class RepositoryProvider(
         )
     }
 
+    // Il wrapper offline-first è opzionale: quando manca Supabase, le stesse interfacce
+    // di dominio continuano a puntare al repository Room.
     private val offlineFirstDiaryRepository: OfflineFirstDiaryRepository? by lazy {
         val remoteRepository = remoteDiaryRepository
         if (remoteRepository == null) {
